@@ -12,8 +12,23 @@ import { loadAllGuides } from "../../skills/modern-roblox-guidance/scripts/cli.m
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const CACHE_ROBLOX = path.join(REPO_ROOT, ".cache", "roblox");
+const CACHE_UPSTREAM = path.join(REPO_ROOT, ".cache", "upstream-libs");
 const CHECK_DIR = path.join(REPO_ROOT, ".cache", "luau-check");
 const GLOBAL_TYPES = path.join(CACHE_ROBLOX, "globalTypes.d.luau");
+const USE_UPSTREAM = process.argv.includes("--upstream");
+
+const UPSTREAM_LIBS = [
+  {
+    name: "jecs.luau",
+    url: "https://raw.githubusercontent.com/Ukendio/jecs/main/src/jecs.luau",
+    minBytes: 10000
+  },
+  {
+    name: "ProfileStore.luau",
+    url: "https://raw.githubusercontent.com/MadStudioRoblox/ProfileStore/main/ProfileStore.luau",
+    minBytes: 10000
+  }
+];
 
 const ECOSYSTEM_STUBS = {
   "stubs/jecs.luau": `--!strict
@@ -122,10 +137,40 @@ function runTool(cmd, args, cwd) {
   });
 }
 
-function main() {
+async function fetchUpstreamLibs() {
+  fs.mkdirSync(CACHE_UPSTREAM, { recursive: true });
+  for (const lib of UPSTREAM_LIBS) {
+    const res = await fetch(lib.url, {
+      headers: { "User-Agent": "modern-roblox-guidance-validator/1.0" }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${lib.url}`);
+    const text = await res.text();
+    if (text.length < lib.minBytes) {
+      throw new Error(`Unexpectedly small payload (${text.length} bytes) for ${lib.name}`);
+    }
+    fs.writeFileSync(path.join(CACHE_UPSTREAM, lib.name), text, "utf8");
+    console.log(`[ok] Fetched upstream ${lib.name} (${Buffer.byteLength(text, "utf8")} bytes)`);
+  }
+}
+
+function getSnippetDiagnostics(outputText) {
+  return outputText
+    .split(/\r?\n/)
+    .filter(
+      (line) =>
+        (line.includes("GuideSnippets") || line.includes(".cache/luau-check/snippets") || line.includes(".cache\\luau-check\\snippets")) &&
+        /(TypeError|SyntaxError|DeprecatedApi|UnknownGlobal|ParseError):/.test(line)
+    );
+}
+
+async function main() {
   if (!fs.existsSync(GLOBAL_TYPES)) {
     console.error(`Missing ${GLOBAL_TYPES}. Run 'npm run fetch:roblox' first.`);
     process.exit(1);
+  }
+
+  if (USE_UPSTREAM) {
+    await fetchUpstreamLibs();
   }
 
   fs.rmSync(CHECK_DIR, { recursive: true, force: true });
@@ -173,7 +218,11 @@ function main() {
               {
                 name: "jecs",
                 className: "ModuleScript",
-                filePaths: [".cache/luau-check/stubs/jecs.luau"]
+                filePaths: [
+                  USE_UPSTREAM
+                    ? ".cache/upstream-libs/jecs.luau"
+                    : ".cache/luau-check/stubs/jecs.luau"
+                ]
               },
               {
                 name: "ByteNetMax",
@@ -200,7 +249,11 @@ function main() {
               {
                 name: "ProfileStore",
                 className: "ModuleScript",
-                filePaths: [".cache/luau-check/stubs/ProfileStore.luau"]
+                filePaths: [
+                  USE_UPSTREAM
+                    ? ".cache/upstream-libs/ProfileStore.luau"
+                    : ".cache/luau-check/stubs/ProfileStore.luau"
+                ]
               }
             ]
           }
@@ -231,8 +284,20 @@ function main() {
     console.error(`[fail] Could not execute luau-lsp: ${lspRes.error.message}`);
     process.exit(1);
   }
-  if (lspRes.status !== 0) {
-    console.error("[fail] luau-lsp analyze reported errors:\n" + (lspRes.stdout || "") + (lspRes.stderr || ""));
+  const combinedLsp = (lspRes.stdout || "") + "\n" + (lspRes.stderr || "");
+  const snippetDiagnostics = getSnippetDiagnostics(combinedLsp);
+  if (USE_UPSTREAM) {
+    // Third-party upstream files (e.g., jecs.luau, ProfileStore.luau) may contain internal solver errors;
+    // only fail when diagnostics originate in our own GuideSnippets.
+    if (snippetDiagnostics.length > 0) {
+      console.error("[fail] luau-lsp analyze reported snippet errors against upstream libs:\n" + snippetDiagnostics.join("\n"));
+      process.exit(1);
+    }
+    console.log(`[ok] luau-lsp analyze (upstream mode) passed with 0 snippet errors across ${extractedFiles.length} strict Luau snippets.`);
+    return;
+  }
+  if (lspRes.status !== 0 || snippetDiagnostics.length > 0) {
+    console.error("[fail] luau-lsp analyze reported errors/warnings:\n" + combinedLsp);
     process.exit(1);
   }
   console.log(`[ok] luau-lsp analyze passed with 0 errors across ${extractedFiles.length} strict Luau snippets.`);
@@ -255,4 +320,7 @@ function main() {
   console.log(`[ok] selene passed with 0 errors across ${extractedFiles.length} strict Luau snippets.`);
 }
 
-main();
+main().catch((err) => {
+  console.error(`[fail] check-luau-snippets: ${err.message}`);
+  process.exit(1);
+});

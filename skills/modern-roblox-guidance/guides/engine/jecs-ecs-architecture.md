@@ -51,8 +51,8 @@ local jecs = require(game:GetService("ReplicatedStorage").Packages.jecs)
 
 local world = jecs.world()
 
-local Position: jecs.Id<Vector3> = world:component()
-local Velocity: jecs.Id<Vector3> = world:component()
+local Position = world:component() :: jecs.Id<Vector3>
+local Velocity = world:component() :: jecs.Id<Vector3>
 local Active: jecs.Id<nil> = world:entity()
 local Frozen: jecs.Id<nil> = world:entity()
 

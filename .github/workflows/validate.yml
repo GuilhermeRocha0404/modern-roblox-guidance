@@ -31,7 +31,19 @@ jobs:
         run: npm run validate:apis
 
       - name: Install Rokit toolchain (luau-lsp + selene)
-        uses: rojo-rbx/setup-rokit@v0.1.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.rokit/bin"
+          gh release download -R rojo-rbx/rokit -p '*linux-x86_64.zip' -D /tmp/rokit
+          unzip -q /tmp/rokit/*linux-x86_64.zip -d "$HOME/.rokit/bin"
+          chmod +x "$HOME/.rokit/bin/rokit"
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" install --no-trust-check
 
       - name: Validate all modern Luau snippets (--!strict + selene)
         run: npm run validate:luau
+
+      - name: Check Luau snippets against latest upstream libraries (scheduled/manual)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npm run validate:upstream

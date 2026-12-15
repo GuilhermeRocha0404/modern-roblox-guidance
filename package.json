@@ -22,6 +22,7 @@
     "fetch:roblox": "node scripts/validate/fetch-roblox-sources.mjs",
     "validate:apis": "node scripts/validate/audit-apis.mjs",
     "validate:luau": "node scripts/validate/check-luau-snippets.mjs",
+    "validate:upstream": "node scripts/validate/check-luau-snippets.mjs --upstream",
     "validate:all": "node --test tests/cli.test.mjs && node scripts/validate/audit-apis.mjs && node scripts/validate/check-luau-snippets.mjs"
   },
   "keywords": [

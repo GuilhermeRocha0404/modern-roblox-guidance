@@ -39,7 +39,7 @@ function getSecurity(sec) {
 }
 
 function isLegacyLineOrCell(line, matchIndex) {
-  if (/\b(legacy|deprecated|avoid|never|replace|instead of|don't|do not|old|obsolete|removed|banned|anti-pattern|migrated from|formerly|not\b|vs\.?|read-only|pluginsecurity|notscriptable)\b/i.test(line)) {
+  if (/\b(legacy|deprecated|avoid|never|replace|instead of|don't use|do not use|do not call|do not set|do not rely|obsolete|removed|banned|anti-pattern|migrated from|formerly|read-only|pluginsecurity|notscriptable)\b/i.test(line)) {
     return true;
   }
   // In 3-column "Modern vs Legacy" Markdown tables, the rightmost cell holds legacy/avoid examples.

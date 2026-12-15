@@ -52,19 +52,14 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
 
-export type PlayerData = {
-	Coins: number,
-	Level: number,
-	Inventory: { [string]: number },
-	ProcessedReceipts: { [string]: boolean },
-}
-
-local PROFILE_TEMPLATE: PlayerData = {
+local PROFILE_TEMPLATE = {
 	Coins = 100,
 	Level = 1,
-	Inventory = {},
-	ProcessedReceipts = {},
+	Inventory = {} :: { [string]: number },
+	ProcessedReceipts = {} :: { [string]: boolean },
 }
+
+export type PlayerData = typeof(PROFILE_TEMPLATE)
 
 local PlayerStore = ProfileStore.New("PlayerStore_v1", PROFILE_TEMPLATE)
 local activeProfiles: { [Player]: ProfileStore.Profile<PlayerData> } = {}
