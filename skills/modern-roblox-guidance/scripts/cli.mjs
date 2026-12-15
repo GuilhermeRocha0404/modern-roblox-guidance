@@ -164,9 +164,11 @@ export function loadAllGuides(guidesDir = GUIDES_DIR) {
       const id = meta.name || path.basename(file.name, ".md");
       guides.push({
         id,
+        aliases: Array.isArray(meta.aliases) ? meta.aliases : [],
         category: meta.category || catDir.name,
         kind: meta.kind || "use-case",
         maturity: meta.maturity || "live",
+        lastVerified: typeof meta["last-verified"] === "string" ? meta["last-verified"] : null,
         description: meta.description || "",
         robloxApis: Array.isArray(meta["roblox-apis"]) ? meta["roblox-apis"] : [],
         tags: Array.isArray(meta.tags) ? meta.tags : [],
@@ -209,7 +211,11 @@ export function searchGuides(query, options = {}) {
     if (category && guide.category !== category) continue;
 
     const idLower = guide.id.toLowerCase();
-    const idTokens = new Set(tokenize(guide.id));
+    const aliasLowerList = (guide.aliases || []).map((a) => a.toLowerCase());
+    const idAndAliasTokens = new Set([
+      ...tokenize(guide.id),
+      ...(guide.aliases || []).flatMap((a) => tokenize(a))
+    ]);
     const catLower = guide.category.toLowerCase();
     const descLower = guide.description.toLowerCase();
     const descTokens = new Set(tokenize(guide.description));
@@ -221,8 +227,8 @@ export function searchGuides(query, options = {}) {
     let score = 0;
     let directHits = 0;
 
-    // Exact ID or exact API match
-    if (idLower === queryLower) {
+    // Exact ID, alias, or exact API match
+    if (idLower === queryLower || aliasLowerList.includes(queryLower)) {
       score += 40;
       directHits += 3;
     }
@@ -236,7 +242,7 @@ export function searchGuides(query, options = {}) {
     // Score base user tokens (higher weight — whole-token matching avoids substring noise like 'item' -> 'UIFlexItem')
     for (const tok of baseTokens) {
       let matched = false;
-      if (idTokens.has(tok)) {
+      if (idAndAliasTokens.has(tok)) {
         score += 12;
         matched = true;
       }
@@ -266,7 +272,7 @@ export function searchGuides(query, options = {}) {
     // Score synonym tokens (lower weight, helps intent mapping)
     for (const tok of expandedTokens) {
       if (baseTokens.includes(tok)) continue;
-      if (idTokens.has(tok)) score += 6;
+      if (idAndAliasTokens.has(tok)) score += 6;
       if (apiTokens.has(tok)) score += 5;
       if (tagSet.has(tok)) score += 4;
       if (descTokens.has(tok)) score += 3;
@@ -310,25 +316,45 @@ export function retrieveGuides(idsInput, guides = loadAllGuides()) {
 
   const byId = new Map();
   for (const g of guides) {
-    byId.set(g.id, g);
-    byId.set(`${g.category}/${g.id}`, g);
+    byId.set(g.id, { guide: g, usedAlias: null });
+    byId.set(`${g.category}/${g.id}`, { guide: g, usedAlias: null });
+  }
+  for (const g of guides) {
+    for (const alias of g.aliases || []) {
+      if (!byId.has(alias)) {
+        byId.set(alias, { guide: g, usedAlias: alias });
+      }
+      const catAlias = `${g.category}/${alias}`;
+      if (!byId.has(catAlias)) {
+        byId.set(catAlias, { guide: g, usedAlias: alias });
+      }
+    }
   }
 
   const found = [];
   const missing = [];
+  const deprecatedAliases = [];
   const seen = new Set();
+  const seenAliases = new Set();
 
   for (const req of requested) {
-    const g = byId.get(req);
-    if (!g) {
+    const entry = byId.get(req);
+    if (!entry) {
       missing.push(req);
-    } else if (!seen.has(g.id)) {
+      continue;
+    }
+    const { guide: g, usedAlias } = entry;
+    if (usedAlias && !seenAliases.has(usedAlias)) {
+      seenAliases.add(usedAlias);
+      deprecatedAliases.push({ alias: usedAlias, canonicalId: g.id });
+    }
+    if (!seen.has(g.id)) {
       seen.add(g.id);
       found.push(g);
     }
   }
 
-  return { found, missing };
+  return { found, missing, deprecatedAliases };
 }
 
 function walkFiles(targetPath) {
@@ -450,7 +476,7 @@ export function runLegacyScan(targetPath) {
   };
 }
 
-const FALLBACK_VERSION = "1.0.2";
+const FALLBACK_VERSION = "1.1.0";
 
 function getCliVersion() {
   try {
@@ -518,7 +544,12 @@ function main() {
       console.error("Usage: modern-roblox-guidance retrieve <id1>,<id2>");
       process.exit(1);
     }
-    const { found, missing } = retrieveGuides(ids);
+    const { found, missing, deprecatedAliases } = retrieveGuides(ids);
+    for (const { alias, canonicalId } of deprecatedAliases) {
+      console.error(
+        `[deprecated] Guide ID '${alias}' is an alias for '${canonicalId}' and will be removed in v1.3.0.`
+      );
+    }
     if (missing.length > 0) {
       console.error(`Unknown guide id(s): ${missing.join(", ")}`);
     }

@@ -4,6 +4,7 @@ description: Prevent memory leaks by cleaning up RBXScriptConnections, threads, 
 category: engine
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Instance.Destroying
   - Instance.Destroy

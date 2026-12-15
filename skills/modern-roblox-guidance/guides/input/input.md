@@ -4,6 +4,7 @@ description: Choose the right modern Roblox input mechanism across keyboard, mou
 category: input
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - InputContext
   - InputAction

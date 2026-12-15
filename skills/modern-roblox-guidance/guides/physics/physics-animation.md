@@ -4,6 +4,7 @@ description: Use modern Roblox physics and animation APIs (Animator, string Coll
 category: physics
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Animator
   - Animator.LoadAnimation

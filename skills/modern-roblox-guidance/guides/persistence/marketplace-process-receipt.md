@@ -4,6 +4,7 @@ description: Implement idempotent, crash-safe Robux Developer Product monetizati
 category: persistence
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - MarketplaceService
   - MarketplaceService.BindReceiptHandler

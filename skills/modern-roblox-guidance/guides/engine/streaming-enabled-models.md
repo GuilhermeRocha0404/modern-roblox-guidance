@@ -4,6 +4,7 @@ description: Write StreamingEnabled-safe client code using ModelStreamingMode (A
 category: engine
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Workspace.StreamingEnabled
   - Model.ModelStreamingMode

@@ -4,6 +4,7 @@ description: Perform hitscan, melee sweeps, and area overlap detection with Work
 category: physics
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Workspace.Raycast
   - Workspace.Blockcast

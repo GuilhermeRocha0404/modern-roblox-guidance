@@ -4,6 +4,7 @@ description: Build responsive, cross-platform Roblox interfaces with ScreenInset
 category: ui
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - ScreenGui
   - ScreenGui.ScreenInsets

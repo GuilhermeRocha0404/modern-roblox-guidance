@@ -4,6 +4,22 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-15
+
+### Added
+- **Canonical Alias Resolution (`cli.mjs`):** Guides can declare `aliases` in frontmatter so renamed IDs resolve seamlessly in `search` and `retrieve` without duplicating catalog entries (`29` guides total). Using a deprecated alias emits a `[deprecated]` warning to `stderr` while keeping `stdout` clean and exit code `0`.
+- **Freshness SLA & Coherence Guardrails (`validate:freshness`):** Added `last-verified: YYYY-MM-DD` across all 29 guides plus `scripts/validate/check-freshness.mjs` (enforcing `<= 60` days for `beta` and `<= 180` days for `live` in monthly CI, plus metadata/prose coherence checks).
+
+### Changed
+- **Opaque Canonical ID for Server Authority:** Renamed `server-authority-beta` → `server-authority` (`aliases: ["server-authority-beta"]`), retaining `server-authority-beta` for 2 `MINOR` releases (`1.1.x` and `1.2.x`) before scheduled removal in `v1.3.0`. Updated `networking-security`, `README.md`, and `tests/cli.test.mjs`.
+- **Primary-Source 2026 Content Audit across all 29 guides:**
+  - `input-action-system`: updated baseline note to reflect June 2026 Full Release (GA) and October 2026 Input Action Manager release.
+  - `blink-and-bytenet`: corrected ByteNetMax default `MAX_BUFFER_SIZE` to `4096` bytes/s.
+  - `spatial-audio-graph`: corrected `AudioEmitter` default roll-off to inverse-square and documented `Enum.DistanceAttenuationMode` + `DistanceAttenuationBounds`.
+  - `ui-styling-sheets`: added May 2026 Full Release features (`StyleRule:SetPropertyTransition`, `StyleQuery` / `@ViewportDisplaySizeSmall`, `@PreferredInputGamepad`).
+  - `assets-3d`: updated 3D Importer menu path (`File` / `Home -> Import`), Full Release glTF/GLB rigged/animation support, and clarifying auto-decimation vs. manual Blender triangle budgets.
+  - `surface-appearance-pbr`: documented live 2026 Emissive PBR maps (`EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint`, and `EmissiveMask` in `CreateSurfaceAppearanceAsync`) alongside runtime writeability distinctions.
+
 ## [1.0.2] - 2026-12-15
 
 ### Changed

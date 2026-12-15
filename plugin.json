@@ -7,5 +7,5 @@
     "Implement cross-platform sprint and jump controls using Roblox's Input Action System",
     "Set up server-authoritative combat networking and safe player persistence with ProfileStore"
   ],
-  "version": "1.0.2"
+  "version": "1.1.0"
 }

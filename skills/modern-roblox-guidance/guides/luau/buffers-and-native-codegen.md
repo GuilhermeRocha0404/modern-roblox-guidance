@@ -4,6 +4,7 @@ description: Pack compact binary payloads with the Luau buffer library and apply
 category: luau
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RemoteEvent
 tags:

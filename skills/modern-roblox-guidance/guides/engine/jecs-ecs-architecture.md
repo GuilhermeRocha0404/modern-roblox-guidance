@@ -4,6 +4,7 @@ description: Build high-throughput data-oriented systems using Jecs (World, enti
 category: engine
 kind: ecosystem
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RunService.PostSimulation
 tags:

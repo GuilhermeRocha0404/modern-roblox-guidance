@@ -4,6 +4,7 @@ description: Implement dupe-proof, session-locked player persistence using MadSt
 category: persistence
 kind: ecosystem
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Players
   - Players.PlayerAdded

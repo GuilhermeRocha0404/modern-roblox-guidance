@@ -4,6 +4,7 @@ description: Write strict, allocation-conscious modern Luau using --!strict, the
 category: luau
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Workspace.GetServerTimeNow
 tags:

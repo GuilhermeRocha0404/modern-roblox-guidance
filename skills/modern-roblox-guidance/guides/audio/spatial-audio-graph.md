@@ -4,11 +4,13 @@ description: Build 3D spatialized audio and dynamic effect graphs using AudioPla
 category: audio
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - AudioPlayer
   - AudioPlayer.Play
   - AudioPlayer.Ended
   - AudioEmitter
+  - AudioEmitter.DistanceAttenuationMode
   - AudioListener
   - AudioDeviceOutput
   - AudioReverb
@@ -45,7 +47,7 @@ tags:
 - **MANDATORY:** Parent `AudioEmitter` to a `BasePart`, `Attachment`, or `Camera` — an `AudioEmitter` parented to a `Folder` has no 3D world position!
 - **MANDATORY:** Either rely on Roblox's automatic default listener (`SoundService.DefaultListenerLocation`) or explicitly set `SoundService.DefaultListenerLocation = Enum.ListenerLocation.None` before creating a manual `AudioListener` → `AudioDeviceOutput` graph (otherwise both listeners run simultaneously and double 3D audio).
 - **DO:** Connect `audioPlayer.Ended:Once(...)` **and** provide an explicit stop/cleanup path (plus timeout/parent teardown) when destroying temporary one-shot `AudioPlayer` / `AudioEmitter` nodes — `AudioPlayer.Ended` does **not** fire if `:Stop()` is called early or the asset fails to load.
-- **DO:** Use `AudioEmitter:SetDistanceAttenuation(curve)` when you need realistic custom roll-off instead of default linear attenuation.
+- **DO:** Configure `AudioEmitter.DistanceAttenuationMode` (`Enum.DistanceAttenuationMode.Inverse`, `InverseTapered`, `Linear`, `LinearSquared`, or `Custom` with `DistanceAttenuationBounds`) or call `AudioEmitter:SetDistanceAttenuation(curve)` when overriding the default inverse-square roll-off.
 - **DO NOT:** Re-create `AudioListener` every time `workspace.CurrentCamera` changes without cleaning up the previous listener.
 
 ## Core Implementation

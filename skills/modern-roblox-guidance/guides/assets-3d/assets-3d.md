@@ -4,6 +4,7 @@ description: Export 3D assets cleanly from Blender to Roblox Studio using glTF/G
 category: assets-3d
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - MeshPart
   - MeshPart.CollisionFidelity
@@ -26,16 +27,16 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` via Roblox Studio's 3D Importer (`Avatar` / `Home` → `Import 3D`).
+- **Status:** `live` via Roblox Studio's 3D Importer (`File` → `Import` / `Home` → `Import`).
 - **Related Guides:** Retrieve `surface-appearance-pbr` for metalness-roughness PBR maps and `modular-kits-and-attachments` for snapping, `_Att` naming conventions, and modular environments.
 
 ## Modern Pattern vs. Legacy
 
 | Aspect | Modern Standard (`DO`) | Common Mistake (`DO NOT`) |
 | :--- | :--- | :--- |
-| Primary export format (static props & modular kits) | **glTF Binary (`.glb`)** — preserves Blender metric scale natively, embeds PBR textures cleanly | Exporting unconfigured `.fbx` at 100x scale |
-| Export format for complex rigs & animations | **`.fbx`** (or `.glb` where supported) with `Apply Scalings = FBX Unit Scale`, `Forward = -Z / Z Forward` per Studio preview, `Up = Y Up`, and `Ctrl+A → Apply Scale` in Blender | Leaving unapplied non-uniform object scales `(2.5, 1, 0.4)` in Blender |
-| Mesh geometry budget | Stay strictly under **20,000 triangles** per individual `MeshPart` (<= 4,000 for rigid avatar accessories) | Exporting 80k-tri sculpts — the 3D Importer flags a validation error and blocks import until decimated or split in Blender |
+| Primary export format (props, modular kits, rigs & animations) | **glTF Binary (`.glb`)** — Full Release support for static meshes, PBR textures, skinning, rigs, and animations at native metric scale | Exporting unconfigured `.fbx` at 100x scale |
+| Alternative rig / animation format | **`.fbx`** when a Blender/DCC rig pipeline requires it, with `Apply Scalings = FBX Unit Scale`, `Forward = -Z / Z Forward` per Studio preview, `Up = Y Up`, and `Ctrl+A → Apply Scale` | Leaving unapplied non-uniform object scales `(2.5, 1, 0.4)` in Blender |
+| Mesh geometry budget | Stay strictly under **20,000 triangles** per individual `MeshPart` (<= 4,000 for rigid avatar accessories) | Exporting 80k-tri sculpts — Studio's 3D Importer auto-simplifies over-limit meshes, which degrades silhouette, edge flow, and UVs unless you decimate/split in Blender |
 | Collision budgeting | Match `CollisionFidelity` to object role (`Box`, `Hull`, `Default`, `Tunable`, `PreciseConvexDecomposition` only when hollow) | Setting `PreciseConvexDecomposition` on every background rock/tree |
 
 - **MANDATORY:** Before exporting from Blender, run **Object → Apply → All Transforms (or Rotation & Scale)** (`Ctrl+A`), ensure normals face outward (`Shift+N`), remove loose vertices/zero-area faces, and keep meshes watertight (no zero-thickness planes unless `DoubleSided = true` is explicitly required for foliage/cloth).
@@ -62,7 +63,7 @@ tags:
 
 - **Recommending `PreciseConvexDecomposition` globally:** Explodes server/client physics memory and broadphase cost. For complex buildings/arches, set visual `MeshPart` to `CanCollide = false` + `CollisionFidelity = Box` and use invisible primitive `Part` colliders.
 - **Leaving `CanTouch = true` and `CanQuery = true` on thousands of decorative meshes:** Wastes spatial query and physics overhead on props that never need raycasts or touch events.
-- **Ignoring the 20,000-triangle hard limit:** Roblox's 3D Importer flags a validation error and blocks individual meshes over 20k triangles — decimate, retopologize, or split into sub-meshes in Blender prior to export.
+- **Ignoring the 20,000-triangle `MeshPart` cap:** Relying on Studio's 3D Importer to auto-decimate over-limit meshes produces messy topology, broken UVs, and shading artifacts — decimate, retopologize, or split into sub-meshes in Blender prior to export.
 
 ## Audit Checklist
 

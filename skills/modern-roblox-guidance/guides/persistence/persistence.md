@@ -4,6 +4,7 @@ description: Persist player and world data safely with DataStoreService UpdateAs
 category: persistence
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - DataStoreService
   - DataStoreService.GetDataStore

@@ -4,6 +4,7 @@ description: Design grid-snapped modular 3D level kits and Blender Attachment co
 category: assets-3d
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Attachment
   - MeshPart

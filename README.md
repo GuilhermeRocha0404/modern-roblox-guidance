@@ -66,7 +66,7 @@ node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --fail-on-f
 | **`luau`** (3) | `luau` *(discipline)*, `parallel-luau-actors`, `buffers-and-native-codegen` |
 | **`engine`** (4) | `engine-core` *(discipline)*, `streaming-enabled-models`, `memory-and-connection-cleanup`, `jecs-ecs-architecture` *(ecosystem)* |
 | **`input`** (2) | `input` *(discipline)*, `input-action-system` |
-| **`networking`** (3) | `networking-security` *(discipline)*, `server-authority-beta`, `blink-and-bytenet` *(ecosystem)* |
+| **`networking`** (3) | `networking-security` *(discipline)*, `server-authority`, `blink-and-bytenet` *(ecosystem)* |
 | **`persistence`** (3) | `persistence` *(discipline)*, `profilestore-session-locking` *(ecosystem)*, `marketplace-process-receipt` |
 | **`physics`** (5) | `physics-animation` *(discipline)*, `constraint-movers`, `spatial-queries-shapecast`, `pathfinding-navigation`, `character-controller-manager` |
 | **`ui`** (2) | `ui` *(discipline)*, `ui-styling-sheets` |
@@ -90,17 +90,20 @@ npm run validate:apis
 
 # 4. Extract all modern Luau snippets and verify with luau-lsp (--!strict) + selene
 npm run validate:luau
+
+# 5. Enforce freshness SLA (60d beta / 180d live) and maturity coherence
+npm run validate:freshness
 ```
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
 
-## Public API & SemVer Contract (`v1.0.0`)
+## Public API & SemVer Contract (`v1.1.0`)
 
 Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantees backward compatibility for:
 - **CLI subcommands & flags:** `search` (`--limit`, `--category`/`-c`), `retrieve` (`--inline`), `list` (`--categories`, `--category`/`-c`), `legacy-scan` (`--json`, `--inline`, `--fail-on-findings`), and `--version` / `-v`.
 - **JSON schemas:** `{ id, category, kind, maturity, description }` in `search`/`list`; `{ version, scannedFiles, findingCount, findings }` in `legacy-scan --json`; and the `{ spilledToFile, bytes, ... }` envelope when output exceeds `9.5 KB` without `--inline`.
 - **Exit codes:** `0` on success, `1` on invalid usage/unknown guide IDs or when `legacy-scan --fail-on-findings` detects findings.
-- **Guide IDs:** All 29 guide IDs listed in the catalog above remain stable across `1.x` releases (new guides may be added in `1.x` minor releases).
+- **Guide IDs & Canonical Aliases:** All 29 guide IDs remain stable across `1.x` releases (new guides may be added in `1.x` minor releases). When a guide graduates out of beta and its canonical ID is cleaned up in a `MINOR` release (such as `server-authority-beta` → `server-authority` in `v1.1.0`), the legacy ID remains functional as a deprecated alias for **2 `MINOR` releases** (`1.1.x` and `1.2.x`, emitting a `[deprecated]` warning on `stderr` while preserving exit code `0` and clean `stdout`) before scheduled removal in `v1.3.0`.
 
 ## Acknowledgments & Disclaimers
 

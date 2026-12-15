@@ -4,10 +4,13 @@ description: Author and configure metalness-roughness PBR textures from Blender 
 category: assets-3d
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - AssetService.CreateSurfaceAppearanceAsync
   - SurfaceAppearance
   - SurfaceAppearance.AlphaMode
+  - SurfaceAppearance.EmissiveStrength
+  - SurfaceAppearance.EmissiveTint
   - MeshPart
   - MaterialVariant
 tags:
@@ -33,7 +36,7 @@ tags:
 
 | Need | Modern PBR Pattern (`DO`) | Legacy / Broken (`DO NOT`) |
 | :--- | :--- | :--- |
-| Hero prop / character unique PBR maps | `SurfaceAppearance` child under `MeshPart` (`ColorMap`, `NormalMap`, `RoughnessMap`, `MetalnessMap`) | Baking lighting into flat `MeshPart.TextureID` |
+| Hero prop / character unique PBR maps | `SurfaceAppearance` child under `MeshPart` (`ColorMap`, `NormalMap`, `RoughnessMap`, `MetalnessMap`, `EmissiveMaskContent`) | Baking lighting into flat `MeshPart.TextureID` |
 | Tiling world surfaces (stone, wood, brick, metal across many parts) | `MaterialVariant` under `MaterialService` (reuses one tiling PBR set across hundreds of parts) | Duplicating `SurfaceAppearance` + unique 1024px textures on every wall |
 | Transparency / cutouts (leaves, fences, glass) | `SurfaceAppearance.AlphaMode = Enum.AlphaMode.Transparency` (or `Overlay` for tintable areas) | Relying on `BasePart.Transparency` alone when you need alpha-masked foliage |
 
@@ -51,15 +54,16 @@ tags:
 | `NormalMap` | Non-Color | Tangent-space OpenGL (`+X Right, +Y Up, +Z Out`, MikkTSpace) |
 | `RoughnessMap` | Non-Color (grayscale) | `0` (black) = mirror smooth, `1` (white) = fully rough matte |
 | `MetalnessMap` | Non-Color (grayscale) | `0` (black) = dielectric (wood, stone, cloth), `1` (white) = bare metal |
+| `EmissiveMaskContent` | Non-Color (grayscale / red channel) | `0` (black) = non-emissive, `1` (white) = full emission modulated by `EmissiveStrength` and `EmissiveTint` |
 
 ## Core Implementation
 
 ```luau
 --!strict
 -- Runtime helper to create and attach a SurfaceAppearance cleanly on a MeshPart.
--- ColorMap/NormalMap/RoughnessMap/MetalnessMap are PluginSecurity (cannot be assigned directly
--- in live scripts); use AssetService:CreateSurfaceAppearanceAsync (yields) or clone pre-built
--- Studio SurfaceAppearance templates from ReplicatedStorage.
+-- *Map (*MapContent) texture properties require PluginSecurity to assign in live scripts;
+-- use AssetService:CreateSurfaceAppearanceAsync (yields) or clone pre-built templates from
+-- ReplicatedStorage. EmissiveStrength and EmissiveTint ARE runtime-writable directly.
 
 local AssetService = game:GetService("AssetService")
 
@@ -68,6 +72,9 @@ export type PbrAssetSet = {
 	normalMap: string?,
 	roughnessMap: string?,
 	metalnessMap: string?,
+	emissiveMask: string?,
+	emissiveStrength: number?,
+	emissiveTint: Color3?,
 	alphaMode: Enum.AlphaMode?,
 }
 
@@ -84,6 +91,9 @@ local function applySurfaceAppearanceAsync(meshPart: MeshPart, assets: PbrAssetS
 	if assets.metalnessMap ~= nil then
 		contentMaps.MetalnessMap = Content.fromUri(assets.metalnessMap)
 	end
+	if assets.emissiveMask ~= nil then
+		contentMaps.EmissiveMask = Content.fromUri(assets.emissiveMask)
+	end
 
 	local ok, result = pcall(function(): SurfaceAppearance
 		return AssetService:CreateSurfaceAppearanceAsync(contentMaps)
@@ -99,6 +109,12 @@ local function applySurfaceAppearanceAsync(meshPart: MeshPart, assets: PbrAssetS
 	end
 
 	result.AlphaMode = assets.alphaMode or Enum.AlphaMode.Overlay
+	if assets.emissiveStrength ~= nil then
+		result.EmissiveStrength = assets.emissiveStrength
+	end
+	if assets.emissiveTint ~= nil then
+		result.EmissiveTint = assets.emissiveTint
+	end
 	result.Parent = meshPart
 	return result
 end
@@ -110,7 +126,7 @@ return {
 
 ## Common AI Anti-Patterns
 
-- **Assigning `SurfaceAppearance.ColorMap`, `NormalMap`, `RoughnessMap`, or `MetalnessMap` in a live script:** Those map properties are **`PluginSecurity`** — writing them from a `Script` or `LocalScript` throws a runtime security error even on a newly created `Instance.new("SurfaceAppearance")`! At runtime, either call `AssetService:CreateSurfaceAppearanceAsync` with `Content.fromUri(...)` / `EditableImage`s or clone pre-authored `SurfaceAppearance` templates from `ReplicatedStorage`.
+- **Assigning `SurfaceAppearance.ColorMap`, `NormalMap`, `RoughnessMap`, `MetalnessMap`, or `*Content` maps in a live script:** Those map properties are write-protected under **`PluginSecurity`** (`ColorMapContent`..`EmissiveMaskContent` are readable at runtime, not writable) — writing them from a `Script` or `LocalScript` throws a runtime security error even on a newly created `Instance.new("SurfaceAppearance")`! At runtime, call `AssetService:CreateSurfaceAppearanceAsync` with `Content.fromUri(...)` / `EditableImage`s (including `EmissiveMask`) or clone pre-authored `SurfaceAppearance` templates from `ReplicatedStorage`, and only animate `EmissiveStrength` / `EmissiveTint` directly (`Security: None`).
 - **Exporting DirectX normal maps (`Y-`):** Makes embossed grooves look inverted under Roblox directional lighting.
 - **Using `SurfaceAppearance` with `AlphaMode = Transparency` on solid opaque props:** Triggers alpha-sorting overhead and sorting artifacts; keep `AlphaMode = Overlay` (default) for opaque assets.
 

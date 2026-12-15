@@ -4,6 +4,7 @@ description: Replace deprecated BodyMovers (BodyVelocity, BodyPosition, BodyGyro
 category: physics
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Attachment
   - LinearVelocity

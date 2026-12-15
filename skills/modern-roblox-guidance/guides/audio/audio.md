@@ -4,6 +4,7 @@ description: Choose between Roblox's modern node-based Audio API and legacy Soun
 category: audio
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - AudioPlayer
   - AudioEmitter

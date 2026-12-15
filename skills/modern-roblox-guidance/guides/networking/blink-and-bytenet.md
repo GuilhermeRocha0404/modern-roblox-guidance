@@ -4,6 +4,7 @@ description: Use schema-driven buffer networking with Blink (.blink IDL) or pure
 category: networking
 kind: ecosystem
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RemoteEvent
   - UnreliableRemoteEvent
@@ -34,7 +35,7 @@ tags:
 | :--- | :--- | :--- |
 | Schema definition | `.blink` IDL file compiled to generated Luau | Pure Luau `ModuleScript` (zero build step) |
 | Performance & bandwidth | Highest (pre-compiled specialized buffer code) | Very high (runtime buffer serialization) |
-| Built-in security & rate limits | Native IDL type bounds (`u8(1..100)`); no built-in event rate limiter — enforce rate limits on server | Schema type checks + built-in per-client byte budget (`MAX_BUFFER_SIZE`, default 8192) + custom server rate limits |
+| Built-in security & rate limits | Native IDL type bounds (`u8(1..100)`); no built-in event rate limiter — enforce rate limits on server | Schema type checks + built-in per-client byte budget (`MAX_BUFFER_SIZE`, default 4096 bytes/s) + custom server rate limits |
 | Request / Response | Events + Functions in IDL | Packets (ByteNet) + Queries (`ByteNetMax`) |
 | Tooling requirement | Blink CLI (via Rokit/Pesde) or Studio plugin | Drop-in package via Wally or Creator Store |
 

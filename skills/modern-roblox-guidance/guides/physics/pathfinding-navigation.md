@@ -4,6 +4,7 @@ description: Build reliable NPC navigation with PathfindingService CreatePath, C
 category: physics
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - PathfindingService
   - PathfindingService.CreatePath

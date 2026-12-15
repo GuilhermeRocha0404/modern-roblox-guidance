@@ -11,6 +11,7 @@ import {
   retrieveGuides,
   runLegacyScan
 } from "../skills/modern-roblox-guidance/scripts/cli.mjs";
+import { checkGuideFreshness } from "../scripts/validate/check-freshness.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -76,7 +77,7 @@ test("search accurately ranks implied-intent and Roblox queries", () => {
     ["binary buffer native codegen", "buffers-and-native-codegen"],
     ["cross platform sprint keybind", "input-action-system"],
     ["server authoritative exploit validation", "networking-security"],
-    ["server authority rollback beta", "server-authority-beta"],
+    ["server authority rollback", "server-authority"],
     ["blink idl bytenet packet", "blink-and-bytenet"],
     ["jecs ecs entity query", "jecs-ecs-architecture"],
     ["streaming enabled atomic model", "streaming-enabled-models"],
@@ -260,7 +261,7 @@ test("CLI --version and legacy-scan --fail-on-findings behave as documented", ()
   for (const flag of ["--version", "-v"]) {
     const verRes = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: "utf8" });
     assert.equal(verRes.status, 0);
-    assert.equal(verRes.stdout.trim(), "1.0.2");
+    assert.equal(verRes.stdout.trim(), "1.1.0");
   }
 
   const failRes = spawnSync(
@@ -278,4 +279,73 @@ test("CLI --version and legacy-scan --fail-on-findings behave as documented", ()
     { encoding: "utf8" }
   );
   assert.equal(cleanRes.status, 0, "Expected exit code 0 when --fail-on-findings sees 0 findings");
+});
+
+test("canonical alias resolution works cleanly without catalog duplication", () => {
+  const guides = loadAllGuides();
+  assert.equal(guides.length, 29);
+
+  // Search by canonical phrase or legacy alias returns server-authority once
+  const aliasSearch = searchGuides("server-authority-beta", { limit: 5 });
+  assert.equal(aliasSearch[0].id, "server-authority");
+  assert.equal(
+    aliasSearch.filter((g) => g.id === "server-authority").length,
+    1,
+    "Alias matching must never duplicate guide results"
+  );
+
+  // retrieveGuides resolves both bare alias and category/alias cleanly
+  const direct = retrieveGuides(["server-authority-beta"]);
+  assert.equal(direct.missing.length, 0);
+  assert.equal(direct.found.length, 1);
+  assert.equal(direct.found[0].id, "server-authority");
+  assert.deepEqual(direct.deprecatedAliases, [
+    { alias: "server-authority-beta", canonicalId: "server-authority" }
+  ]);
+
+  const deduped = retrieveGuides(["networking/server-authority-beta", "server-authority"]);
+  assert.equal(deduped.found.length, 1);
+  assert.equal(deduped.found[0].id, "server-authority");
+
+  // End-to-end CLI invocation emits deprecation warning to stderr, clean output to stdout, exit code 0
+  const cliRes = spawnSync(process.execPath, [CLI_PATH, "retrieve", "server-authority-beta", "--inline"], {
+    encoding: "utf8"
+  });
+  assert.equal(cliRes.status, 0);
+  assert.match(cliRes.stderr, /\[deprecated\].*'server-authority-beta'.*'server-authority'.*v1\.3\.0/);
+  assert.match(cliRes.stdout, /^<!-- guide: networking\/server-authority \| maturity: live -->/);
+});
+
+test("all 29 guides pass freshness SLA, last-verified schema, and maturity coherence lint", () => {
+  const guides = loadAllGuides();
+  const report = checkGuideFreshness(guides);
+  assert.ok(report.ok, `Freshness/coherence errors:\n${report.errors.join("\n")}`);
+
+  // Regression guard: ensure live guides with historical 'Client Beta graduated' prose do not false-positive,
+  // while stale beta policy phrases and stale dates DO fail.
+  const syntheticLiveGraduated = {
+    id: "example-live",
+    aliases: [],
+    maturity: "live",
+    lastVerified: "2026-12-15",
+    body: "- **Status:** `live` (Client Beta graduated to live publishing)."
+  };
+  const okSynth = checkGuideFreshness([syntheticLiveGraduated], { now: new Date("2026-12-15T00:00:00Z") });
+  assert.ok(okSynth.ok, `Expected historical phrase not to trigger false positive: ${okSynth.errors.join(", ")}`);
+
+  const badBetaId = { ...syntheticLiveGraduated, id: "example-beta" };
+  const badBetaProse = {
+    ...syntheticLiveGraduated,
+    body: "- **Status:** `live` (requires beta opt-in in Studio)."
+  };
+  const expiredBeta = {
+    id: "preview-thing",
+    aliases: [],
+    maturity: "beta",
+    lastVerified: "2026-09-01",
+    body: "- **Status:** `beta`."
+  };
+  assert.equal(checkGuideFreshness([badBetaId], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([badBetaProse], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([expiredBeta], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
 });

@@ -4,6 +4,7 @@ description: Build custom physics-driven character movement using ControllerMana
 category: physics
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - ControllerManager
   - GroundController

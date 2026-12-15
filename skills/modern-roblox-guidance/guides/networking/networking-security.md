@@ -4,6 +4,7 @@ description: Enforce server-authoritative zero-trust validation, rate limiting, 
 category: networking
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RemoteEvent
   - RemoteEvent.OnServerEvent
@@ -27,7 +28,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` across all Roblox experiences.
-- **Related Guides:** Retrieve `blink-and-bytenet` for schema-compiled buffer networking or `server-authority-beta` for Roblox's native Server Authority physics prediction and rollback architecture (`live`).
+- **Related Guides:** Retrieve `blink-and-bytenet` for schema-compiled buffer networking or `server-authority` for Roblox's native Server Authority physics prediction and rollback architecture (`live`).
 
 ## Modern Pattern vs. Legacy
 

@@ -4,6 +4,7 @@ description: Map cross-platform keyboard, gamepad, and touch controls to abstrac
 category: input
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - InputContext
   - InputContext.Sink
@@ -28,7 +29,7 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` (Client Beta graduated to live publishing on Roblox).
+- **Status:** `live` (**Full Release / GA**, June 2026; converted default player scripts and Input Action Manager also shipped in 2026).
 - **Fallback Policy:** For legacy places that have not migrated default character scripts yet, keep existing `ContextActionService` wrappers isolated behind an adapter module so you can swap to IAS without touching gameplay systems.
 
 ## Modern Pattern vs. Legacy

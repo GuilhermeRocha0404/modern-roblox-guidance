@@ -4,6 +4,7 @@ description: Offload heavy CPU work across cores using Actor, ConnectParallel, t
 category: luau
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - Actor
   - Actor.SendMessage

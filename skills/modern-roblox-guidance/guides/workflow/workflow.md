@@ -4,6 +4,7 @@ description: Set up a modern AI-assisted Roblox development workflow using local
 category: workflow
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis: []
 tags:
   - workflow

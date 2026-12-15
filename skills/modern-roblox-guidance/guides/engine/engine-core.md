@@ -4,6 +4,7 @@ description: Structure Roblox scripts around modern RunService phases, Deferred 
 category: engine
 kind: discipline
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RunService
   - RunService.PreRender

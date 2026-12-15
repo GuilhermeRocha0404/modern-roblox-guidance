@@ -4,9 +4,12 @@ description: Theme and style Roblox UI declaratively using StyleSheet, StyleRule
 category: ui
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - StyleSheet
   - StyleRule
+  - StyleRule.SetPropertyTransition
+  - StyleQuery
   - StyleLink
   - StyleDerive
   - CollectionService.AddTag
@@ -26,7 +29,7 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` across Roblox clients and Studio (with built-in Style Editor support).
+- **Status:** `live` across Roblox clients and Studio (Full Release Jan 2026, with `StyleQuery` and Styling Transitions reaching Full Release in May 2026).
 - **Why It Matters:** Styling UI imperatively in Luau scatters colors, fonts, and corner radii across dozens of scripts. `StyleSheet` gives Roblox an engine-level CSS cascade with token themes and automatic hover/press states.
 
 ## Modern Pattern vs. Legacy
@@ -34,7 +37,8 @@ tags:
 | Need | Modern UI Styling (`DO`) | Legacy Imperative UI (`DO NOT`) |
 | :--- | :--- | :--- |
 | Consistent button/card themes | `StyleSheet` + `StyleRule` selectors (`TextButton`, `.PrimaryButton`) + `StyleLink` | Copying `BackgroundColor3` and `FontFace` into every button creation script |
-| Hover / Press visual states | State selectors in `StyleRule.Selector` (e.g., `.PrimaryButton:Hover`, `:Press`) | Connecting `MouseEnter` / `MouseLeave` tweens on every individual button |
+| Hover / Press visual states & transitions | State selectors in `StyleRule.Selector` (`:Hover`, `:Press`) + `StyleRule:SetPropertyTransition` (`TweenInfo`) | Connecting `MouseEnter` / `MouseLeave` tweens on every individual button |
+| Responsive layout & input rules | `StyleQuery` (`@ViewportDisplaySizeSmall`, `@PreferredInputGamepad`, or `SetCondition`) | Polling `Camera.ViewportSize` or `UserInputService` in every UI script |
 | Shared `UICorner` / `UIStroke` | Modifier pseudo-selectors (`::UICorner`, `::UIStroke`) | Manually instantiating `UICorner` and `UIStroke` under every single frame |
 | Light/Dark or seasonal themes | Base `StyleSheet` + theme sheet connected via `StyleDerive` + tokens (`$AccentColor`) | Walking `GetDescendants()` to repaint every GuiObject on theme switch |
 
@@ -66,6 +70,10 @@ local function createThemeStyleSheet(parent: Instance): StyleSheet
 		TextColor3 = "$TextLight",
 		AutoButtonColor = false,
 	})
+	primaryRule:SetPropertyTransition(
+		"BackgroundColor3",
+		TweenInfo.new(0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+	)
 	primaryRule.Parent = sheet
 
 	local hoverRule = Instance.new("StyleRule")
@@ -119,4 +127,4 @@ return {
 - [ ] A `StyleLink` binds the `StyleSheet` to the target `ScreenGui` or root container.
 - [ ] Reusable styles target semantic `.Tag` selectors rather than hardcoded `#Name` selectors.
 - [ ] Theme colors/tokens live on the base `StyleSheet` (and swap via `StyleDerive` if multi-theme).
-- [ ] Styled buttons set `AutoButtonColor = false` when using `:Hover` / `:Press` rules.
+- [ ] Styled buttons set `AutoButtonColor = false` when using `:Hover` / `:Press` rules (using `StyleRule:SetPropertyTransition` for smooth state transitions and `StyleQuery` for responsive rules).

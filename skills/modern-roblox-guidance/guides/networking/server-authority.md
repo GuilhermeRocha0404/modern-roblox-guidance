@@ -1,9 +1,12 @@
 ---
-name: server-authority-beta
+name: server-authority
+aliases:
+  - server-authority-beta
 description: Build and test Roblox's native Server Authority physics prediction, rollback, and deterministic simulation model.
 category: networking
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis:
   - RunService.BindToSimulation
   - RunService.SetPredictionMode
@@ -15,7 +18,6 @@ roblox-apis:
   - BasePart.SetNetworkOwner
 tags:
   - server-authority
-  - beta
   - prediction
   - rollback
   - resimulation
@@ -28,7 +30,7 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` (Full Release shipped July 2026 across all Roblox experiences; guide ID `server-authority-beta` is preserved for `1.x` CLI compatibility).
+- **Status:** `live` (Full Release shipped July 2026 across all Roblox experiences; deprecated alias `server-authority-beta` resolves here through `v1.2.x` and is scheduled for removal in `v1.3.0`).
 - **When to use:** Use Server Authority (`Workspace.AuthorityMode = Enum.AuthorityMode.Server`) for competitive, physics-driven, or exploit-sensitive movement/vehicles where the server must own simulation truth while clients predict locally and roll back on misprediction. Pair with `networking-security` for non-physics RPCs/economy intents.
 
 ## Modern Pattern vs. Legacy

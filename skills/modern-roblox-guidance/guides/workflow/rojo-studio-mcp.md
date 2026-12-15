@@ -4,6 +4,7 @@ description: Configure Rojo (default.project.json) alongside Roblox Studio's nat
 category: workflow
 kind: use-case
 maturity: live
+last-verified: 2026-12-15
 roblox-apis: []
 tags:
   - rojo
