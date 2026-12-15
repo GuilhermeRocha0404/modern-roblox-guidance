@@ -102,6 +102,12 @@ Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantee
 - **Exit codes:** `0` on success, `1` on invalid usage/unknown guide IDs or when `legacy-scan --fail-on-findings` detects findings.
 - **Guide IDs:** All 29 guide IDs listed in the catalog above remain stable across `1.x` releases (new guides may be added in `1.x` minor releases).
 
+## Acknowledgments & Disclaimers
+
+- **Independent Community Project:** **Modern Roblox Guidance** is an independent open-source project under the [MIT License](LICENSE). It is **not** affiliated with, sponsored by, or endorsed by **Roblox Corporation** or **Google**.
+- **Architectural Inspiration:** Its progressive-disclosure skill architecture was inspired by Google's [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) (Apache-2.0); all CLI code, legacy scanner rules, and Luau/Roblox guides in this repository were written independently for Roblox.
+- **Third-Party Tools & Libraries:** Validation scripts and ecosystem guides reference community projects (such as Jecs, ProfileStore, ByteNetMax, Blink, Rojo, Rokit, Selene, and `luau-lsp`) without bundling or redistributing their source files in this repository.
+
 ## Changelog & License
 
 - [CHANGELOG.md](CHANGELOG.md)

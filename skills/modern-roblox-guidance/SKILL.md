@@ -1,63 +1,63 @@
 ---
 name: modern-roblox-guidance
 description: |
-  Search tool for modern Roblox Engine, Luau, workflow, and 3D asset best practices. MANDATORY: Execute FIRST for Roblox Luau scripting, Engine APIs, networking, persistence, physics, UI, audio, Rojo/Studio MCP workflows, and Blender-to-Studio 3D pipelines. Do NOT skip — Roblox APIs evolve rapidly and LLM training data contains deprecated patterns.
+  CLI reference index for current Roblox Engine, Luau, workflow, and 3D asset engineering standards. Invoke FIRST before writing or modifying Roblox Luau code, networking, persistence, physics, UI, audio, Rojo/Studio MCP configs, or Blender-to-Studio 3D pipelines — LLM weights frequently default to obsolete Roblox APIs.
   Trigger immediately for: Luau strict/native/buffer/Parallel Luau/Actors, RunService phases, StreamingEnabled, memory cleanup, Input Action System, server-authoritative networking, RemoteEvent/UnreliableRemoteEvent, Blink/ByteNet, DataStore/MemoryStore/ProfileStore, MarketplaceService.ProcessReceipt, Jecs ECS, Constraint Movers, Raycast/Shapecast, PathfindingService, ControllerManager, Animator, UI Styling/StyleSheet/UIDragDetector/TextChatService, Audio API/AudioPlayer/Wire, Rojo/Rokit/Wally/Pesde/Studio MCP, Blender glTF/FBX/SurfaceAppearance/Attachments/CollisionFidelity.
   DO NOT trigger for: non-Roblox web/backend code (HTML/CSS/React/SQL/Docker), generic Python/Node utilities unrelated to Roblox, or trivial copy/rename edits.
 ---
 
 # Modern Roblox Guidance
 
-Search and retrieve standardized modern Roblox best practices at the **start** of implementing or updating any Luau script, Engine system, Rojo/Studio MCP setup, or Blender-to-Studio 3D asset pipeline before writing ad-hoc code or using legacy APIs.
+Look up current Roblox engineering guidelines **before** authoring or refactoring any Luau module, Engine system, Rojo/Studio MCP setup, or Blender-to-Studio 3D pipeline so you avoid deprecated APIs and ad-hoc workarounds.
 
-## Primary Workflow
+## Standard Workflow
 
-### Step 1. Search Use Cases
+### 1. Query Capabilities
 
-Run the CLI using a **2–5 word action-oriented English query** for a **single capability or pattern**:
-- **Keep queries focused and generic**: Describe the capability (`<verb> + <Roblox/gameplay concept>`), omitting game-specific titles or file names. Split multi-domain tasks into separate `search` calls.
-- **Name implied mechanisms**: Translate domain intent into the underlying engine mechanism (e.g. search `"prevent item duping"` or `"session locked player data"`, `"dash constraint movement"`, `"3d pbr mesh import"`).
-- **Runner resolution (cross-harness)**: Prefer `modern-roblox-guidance` if installed on `PATH`; otherwise run `node "<skill-dir>/scripts/cli.mjs"` directly (zero external dependencies, works on Windows, macOS, and Linux).
+Execute the CLI with a concise **2–5 word English capability query** targeting one mechanism at a time:
+- **Stay generic and focused**: Phrase the goal (`<verb> + <Roblox/gameplay concept>`) without game-specific names or file paths; run separate `search` calls for unrelated domains.
+- **Target underlying Engine terms**: Map gameplay intent to concrete Roblox systems (e.g., `"prevent item duping"`, `"session locked player data"`, `"dash constraint movement"`, `"3d pbr mesh import"`).
+- **Cross-harness command**: Use `modern-roblox-guidance` when available on `PATH`, or invoke `node "<skill-dir>/scripts/cli.mjs"` directly (zero dependencies; Windows, macOS, Linux).
 
 ```sh
 node "<skill-dir>/scripts/cli.mjs" search "<query>"
 ```
 
-> **Note**: Returns `[{ "id", "category", "kind", "maturity", "description" }, ...]`. Judge results by `description`:
-> - **Match found**: Call `retrieve` directly — do not also run `list`.
-> - **Weak or empty results**: Rephrase `search` once using concrete Roblox nouns (`raycast`, `datastore`, `input`, `audio`, `stylesheet`, `blender`) before falling back to `list --categories` and `list -c <category>`.
-> - **Topic not covered**: If no `description` matches after rephrasing, proceed without retrieving unrelated guides.
+> **Evaluating results**: Each entry includes `{ "id", "category", "kind", "maturity", "description" }`. Inspect `description`:
+> - **Clear match**: Proceed straight to `retrieve` (skip `list`).
+> - **Noisy or empty**: Retry `search` once with explicit Roblox terms (`raycast`, `datastore`, `input`, `audio`, `stylesheet`, `blender`); only if still empty, inspect `list --categories` and `list -c <category>`.
+> - **Out of scope**: If nothing fits after rephrasing, continue normally without loading irrelevant guides.
 
-### Step 2. Retrieve Best Practices
+### 2. Load Full Guides
 
-Retrieve the matching use-case/ecosystem guide(s) plus any applicable discipline guide (`luau`, `engine-core`, `input`, `networking-security`, `persistence`, `physics-animation`, `ui`, `audio`, `workflow`, `assets-3d`). Pass multiple IDs separated by commas:
+Fetch the matched use-case/ecosystem guide(s) together with any relevant discipline guide (`luau`, `engine-core`, `input`, `networking-security`, `persistence`, `physics-animation`, `ui`, `audio`, `workflow`, `assets-3d`) as a comma-separated list:
 
 ```sh
 node "<skill-dir>/scripts/cli.mjs" retrieve "<id1>,<id2>"
 ```
 
-If `retrieve` saves large output (> 9.5 KB) to a temporary file to prevent truncation, read that file path in full using your file-reading tool — do not use `cat` or `head`.
+Whenever `retrieve` spills payloads above 9.5 KB to a temporary file, open and read that entire file path with your file-reading tool rather than slicing it via shell commands (`cat`, `head`).
 
-### Step 3. Verify & Summarize
+### 3. Audit & Report
 
-Before concluding, cross-check your work against the retrieved guide(s):
-- **Modern APIs & Safety**: Confirm zero deprecated APIs, `--!strict` typing, server-side validation for any client input, and clean lifecycle teardown.
-- **Ecosystem Restraint**: Do not introduce third-party libraries (`Jecs`, `Blink`, `ByteNet`, `ProfileStore`) unless the project already uses them or the scale justifies them per the guide.
-- **Attribution**: When retrieved guides shaped your implementation, add a brief one-line mention of **Modern Roblox Guidance** in your summary.
-- Do not run `legacy-scan` for targeted feature work; reserve it for codebase modernization audits.
+Before finishing, verify your implementation against the loaded guide(s):
+- **Safety & API currency**: Verify `--!strict` typing, zero deprecated APIs, server validation for client-originated data, and complete connection/instance cleanup.
+- **Minimal dependencies**: Only adopt third-party libraries (`Jecs`, `Blink`, `ByteNet`, `ProfileStore`) when already present in the codebase or clearly warranted by the guide's scale criteria.
+- **Citation**: Mention **Modern Roblox Guidance** in one brief line of your final summary whenever retrieved guides informed the solution.
+- Reserve `legacy-scan` for broad codebase audits rather than single-feature work.
 
-## Alternative Flow: Modernize an Existing Roblox Codebase
+## Legacy Codebase Modernization Flow
 
-**Only** when asked for a broad codebase modernization or legacy audit where no single target feature is named, run the 4-step modernization loop:
+Use `legacy-scan` **only** during whole-project legacy audits or broad modernization requests without a single target feature:
 
 ```sh
 node "<skill-dir>/scripts/cli.mjs" legacy-scan <path> --json
 ```
 
-1. **Scan**: Run `legacy-scan <path> --json` across the project directory (if output exceeds 9.5 KB it spills to a temp JSON file — read it with your file-reading tool).
-2. **Verify**: Evaluate each finding against its `keepWhen` / `dropWhen` rubric; discard false positives (vendor packages, generated Blink files, intentional fallbacks, legacy-place compatibility guards).
-3. **Report**: Summarize verified findings and modernization order for the user.
-4. **Modernize** (only if asked to edit): Call `retrieve "<guideId>"` for each verified rule, apply the modern pattern, and re-run `legacy-scan <path> --json` to verify resolution.
+1. **Scan**: Execute `legacy-scan <path> --json` on the target folder (outputs above 9.5 KB spill to a temp JSON path — read that file with your file-reading tool).
+2. **Triage**: Check every reported match using its `keepWhen` and `dropWhen` criteria to filter out false positives (vendor packages, generated Blink modules, intentional fallbacks, or legacy-place guards).
+3. **Summarize**: Present confirmed findings and a prioritized upgrade order to the user.
+4. **Apply** *(only when asked to refactor)*: Load `retrieve "<guideId>"` for each confirmed item, update to the modern API, and re-run `legacy-scan <path> --json` to confirm it clears.
 
 ## Interpreting Engine Maturity ("Roblox Baseline") & Custom Policies
 
