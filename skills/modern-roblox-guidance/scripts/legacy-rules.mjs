@@ -236,7 +236,7 @@ export const LEGACY_RULES = [
     guideId: "spatial-queries-shapecast",
     severity: "high",
     fileScope: "luau",
-    pattern: /\b(?:Ray\.new\s*\(|:(?:FindPartOnRay(?:WithIgnoreList|WithWhitelist)?|FindPartsInRegion3(?:WithIgnoreList|WithWhitelist)?)\s*\()/g,
+    pattern: /:(?:FindPartOnRay(?:WithIgnoreList|WithWhitelist)?|FindPartsInRegion3(?:WithIgnoreList|WithWhitelist)?)\s*\(/g,
     message: "Deprecated ray/region spatial query. Use Workspace:Raycast(), Blockcast(), Spherecast(), Shapecast(), or GetPartBoundsInBox() with RaycastParams/OverlapParams.",
     keepWhen: "Performing hitscan, ground checks, line-of-sight, or volume overlap queries.",
     dropWhen: "Explicitly guarded fallback wrapper for legacy third-party module."

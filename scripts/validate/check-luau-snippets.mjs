@@ -27,6 +27,11 @@ const UPSTREAM_LIBS = [
     name: "ProfileStore.luau",
     url: "https://raw.githubusercontent.com/MadStudioRoblox/ProfileStore/main/ProfileStore.luau",
     minBytes: 10000
+  },
+  {
+    name: "ByteNetMax.types.luau",
+    url: "https://raw.githubusercontent.com/Elitriare/ByteNet-Max/main/src/types.luau",
+    minBytes: 2000
   }
 ];
 
@@ -151,6 +156,11 @@ async function fetchUpstreamLibs() {
     fs.writeFileSync(path.join(CACHE_UPSTREAM, lib.name), text, "utf8");
     console.log(`[ok] Fetched upstream ${lib.name} (${Buffer.byteLength(text, "utf8")} bytes)`);
   }
+  fs.writeFileSync(
+    path.join(CACHE_UPSTREAM, "ByteNetMax.luau"),
+    "--!strict\nlocal types = require(script.types)\nreturn (nil :: any) :: types.ByteNet\n",
+    "utf8"
+  );
 }
 
 function getSnippetDiagnostics(outputText) {
@@ -227,7 +237,20 @@ async function main() {
               {
                 name: "ByteNetMax",
                 className: "ModuleScript",
-                filePaths: [".cache/luau-check/stubs/ByteNetMax.luau"]
+                filePaths: [
+                  USE_UPSTREAM
+                    ? ".cache/upstream-libs/ByteNetMax.luau"
+                    : ".cache/luau-check/stubs/ByteNetMax.luau"
+                ],
+                children: USE_UPSTREAM
+                  ? [
+                      {
+                        name: "types",
+                        className: "ModuleScript",
+                        filePaths: [".cache/upstream-libs/ByteNetMax.types.luau"]
+                      }
+                    ]
+                  : []
               }
             ]
           },

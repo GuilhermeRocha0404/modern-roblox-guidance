@@ -77,15 +77,17 @@ local CombatNet = ByteNet.defineNamespace("Combat", function()
 	return {
 		packets = {
 			useAbility = ByteNet.definePacket({
-				reliabilityType = "reliable",
+				reliabilityType = "reliable" :: ("reliable" | "unreliable")?,
 				value = ByteNet.struct({
 					abilityId = ByteNet.uint8,
 					aimDirection = ByteNet.vec3,
 				}),
 			}),
 			aimPreview = ByteNet.definePacket({
-				reliabilityType = "unreliable",
-				value = ByteNet.vec3,
+				reliabilityType = "unreliable" :: ("reliable" | "unreliable")?,
+				value = ByteNet.struct({
+					direction = ByteNet.vec3,
+				}),
 			}),
 		},
 	}
