@@ -27,7 +27,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` across all Roblox experiences.
-- **Related Guides:** Retrieve `blink-and-bytenet` for schema-compiled buffer networking or `server-authority-beta` for Roblox's Client Beta native physics rollback architecture.
+- **Related Guides:** Retrieve `blink-and-bytenet` for schema-compiled buffer networking or `server-authority-beta` for Roblox's native Server Authority physics prediction and rollback architecture (`live`).
 
 ## Modern Pattern vs. Legacy
 

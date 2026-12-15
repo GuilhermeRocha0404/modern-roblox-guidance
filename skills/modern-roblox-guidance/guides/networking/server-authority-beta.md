@@ -1,13 +1,18 @@
 ---
 name: server-authority-beta
-description: Build and test Roblox's native Server Authority physics prediction and rollback model while respecting its Client Beta constraints.
+description: Build and test Roblox's native Server Authority physics prediction, rollback, and deterministic simulation model.
 category: networking
 kind: use-case
-maturity: beta
+maturity: live
 roblox-apis:
   - RunService.BindToSimulation
+  - RunService.SetPredictionMode
+  - RunService.GetPredictionStatus
+  - Player.GetCameraState
+  - Workspace.AuthorityMode
   - Workspace.StreamingEnabled
   - InputAction
+  - BasePart.SetNetworkOwner
 tags:
   - server-authority
   - beta
@@ -19,56 +24,64 @@ tags:
   - fixed-simulation
 ---
 
-# Engine Server Authority (Client Beta)
+# Engine Server Authority
 
 ## Baseline & Support
 
-- **Status:** `beta` (**Client Beta** — publishable for testing/beta experiences, though still subject to engine changes prior to general availability).
-- **MANDATORY Fallback Policy:** For standard **live production games** unless the project explicitly opts into the Server Authority Client Beta, use the live `networking-security` validation model (server-side hit/distance checks + `LinearVelocity` / `ControllerManager`). When opting into Server Authority today, test in a private or dedicated experience beta before rolling out to a main production place.
+- **Status:** `live` (Full Release shipped July 2026 across all Roblox experiences; guide ID `server-authority-beta` is preserved for `1.x` CLI compatibility).
+- **When to use:** Use Server Authority (`Workspace.AuthorityMode = Enum.AuthorityMode.Server`) for competitive, physics-driven, or exploit-sensitive movement/vehicles where the server must own simulation truth while clients predict locally and roll back on misprediction. Pair with `networking-security` for non-physics RPCs/economy intents.
 
 ## Modern Pattern vs. Legacy
 
-| Concept | Server Authority Beta (`DO` in Client Beta experiences) | Traditional Live Model (`DO` for standard live games) |
+| Concept | Server Authority (`DO` when `AuthorityMode == Server`) | Traditional / Legacy Model (`DO NOT` mix) |
 | :--- | :--- | :--- |
-| Movement/physics truth | Server simulates all character & world physics; client predicts + rolls back | Client owns character physics (`NetworkOwner`), server validates speed/teleport bounds |
-| Shared deterministic step | `RunService:BindToSimulation(fn)` running identically on client and server | Separate client input/prediction + server verification |
-| Input transport | Built on **Input Action System** (`PlayerScriptsUseInputActionSystem`) | `InputAction` + explicit `RemoteEvent` intent |
-| Predictive spawning | Instance Stitching (deterministic GUIDs so client prediction merges with server instance) | Local cosmetic VFX + authoritative server spawn |
+| Movement/physics truth | Server simulates all character & world physics; client predicts + rolls back | Client owns character physics (`BasePart:SetNetworkOwner()`), server validates speed/teleport bounds |
+| Shared deterministic step | `RunService:BindToSimulation(fn)` running identically on client and server | Separate ad-hoc client prediction + server verification |
+| Gameplay state across rollbacks | Store mutable simulation state in Instance **Attributes** (`GetAttribute`/`SetAttribute`) | Plain Luau tables or local script upvalues (not tracked by engine rollback!) |
+| Synchronized camera state | `player:GetCameraState()` (`CFrame`, `FieldOfView`, `ViewportSize`) | Legacy camera `InputAction` / `CameraAction` inside `CameraContext` (removed/unsynced in Full Release) |
+| Tools & Backpack equip | Built-in Server Authority `Backpack` / `StarterPack` equip flow | Direct client `Tool` reparenting into `Character` |
+| Input transport | Built on **Input Action System** (`PlayerScriptsUseInputActionSystem`) | Legacy `UserInputService` + manual `RemoteEvent` state sync |
 
-## Required Client Beta Configuration
+## Required Engine Configuration
 
-To enable Server Authority in Studio Properties (and Client Beta publishes), set `Workspace.AuthorityMode` to `Enum.AuthorityMode.Server` in Studio. Setting `AuthorityMode` to `Server` automatically enables the required engine stack:
+Set `Workspace.AuthorityMode` to `Enum.AuthorityMode.Server` in Studio Properties. Setting `AuthorityMode` to `Server` automatically enables the required engine stack:
 - `NextGenerationReplication`
 - `PlayerScriptsUseInputActionSystem`
 - `SignalBehavior` (`Deferred`)
 - `UseFixedSimulation`
 - `Workspace.StreamingEnabled`
 
+Under `Enum.AuthorityMode.Server`, clients cannot hold network ownership of instances (`BasePart:SetNetworkOwner()` does not grant client authority). Use `RunService:SetPredictionMode(context, Enum.PredictionMode)` on the client (`Automatic`, `On`, or `Off`) and `RunService:GetPredictionStatus(context)` (`Enum.PredictionStatus.Authoritative`, `Predicted`, or `None`) to scope per-instance prediction.
+
 ## Strict Rules Inside `RunService:BindToSimulation`
 
-- **MANDATORY:** Only read or mutate Engine API members tagged with **Simulation Access** inside `BindToSimulation` callbacks (for example, `BasePart.AssemblyLinearVelocity` has Simulation Access).
+- **MANDATORY:** Store all mutable simulation state (cooldowns, boost timers, ammo, custom flags) in **Attributes** on predicted instances — plain Luau tables and local variables are invisible to engine rollback and cause persistent mispredictions.
+- **MANDATORY:** Only read or mutate Engine API members tagged with **Simulation Access** inside `BindToSimulation` callbacks (for example, `BasePart.AssemblyLinearVelocity` and Attributes on predicted instances).
 - **MANDATORY:** Never yield inside a `BindToSimulation` callback — no `task.wait()`, no `WaitForChild()`, no async service calls. Every step must finish synchronously within the tick.
 - **MANDATORY:** Never mutate `GuiObject` / UI trees or trigger one-shot cosmetic VFX inside simulation steps (rollbacks re-run simulation callbacks multiple times per frame). Read state in `RenderStepped` (`PreRender`) to update UI and visuals.
-- **DO:** Use short deterministic wind-up / fuse windows on sudden high-impact events (explosions, dashes) so client and server converge cleanly without jarring visual snaps.
+- **DO:** Use `RunService:GetPredictionStatus(context)` to skip `Enum.PredictionStatus.None` instances and `player:GetCameraState()` for server-authoritative look/aim direction.
 - **DO NOT:** Use `math.random()` with unseeded global state inside predicted simulation logic — use deterministic `Random.new(seed)` derived from tick/entity state.
 
 ## Core Implementation
 
 ```luau
 --!strict
--- Shared deterministic simulation hook (Client Beta).
--- Never yield, touch UI, or call non-Simulation-Access APIs inside BindToSimulation.
+-- Shared deterministic simulation hook under Workspace.AuthorityMode = Enum.AuthorityMode.Server.
+-- State lives in Attributes so engine rollback/resimulation tracks it accurately.
 
 local RunService = game:GetService("RunService")
 
 local GRAVITY_BOOST = 20
 
-local function attachSimulationStep(targetPart: BasePart, shouldBoost: () -> boolean): RBXScriptConnection
+local function attachSimulationStep(targetPart: BasePart): RBXScriptConnection
 	return RunService:BindToSimulation(function(deltaTime: number)
 		if targetPart.Parent == nil then
 			return
 		end
-		if shouldBoost() then
+		if RunService:GetPredictionStatus(targetPart) == Enum.PredictionStatus.None then
+			return
+		end
+		if targetPart:GetAttribute("BoostActive") == true then
 			local vel = targetPart.AssemblyLinearVelocity
 			targetPart.AssemblyLinearVelocity = Vector3.new(vel.X, vel.Y + GRAVITY_BOOST * deltaTime, vel.Z)
 		end
@@ -82,13 +95,15 @@ return {
 
 ## Common AI Anti-Patterns
 
-- **Enabling Server Authority on a main live place without beta opt-in:** Client Beta APIs and physics tuning can still shift before GA; validate in a dedicated test/beta experience first, or stick to `networking-security` for live defaults.
+- **Storing simulation state in plain Luau tables or upvalues:** Rollback cannot rewind plain Luau memory, causing client/server desync and rubber-banding — store rollback-tracked state in **Attributes**.
+- **Using deprecated `CameraContext.CameraAction` for camera sync:** Removed in the July 2026 Full Release; use `player:GetCameraState()` on client (`LocalPlayer`) or server (`Player`).
+- **Calling `BasePart:SetNetworkOwner()` under Server Authority:** Clients cannot own physics under `Enum.AuthorityMode.Server`; control local prediction with `RunService:SetPredictionMode()` instead.
 - **Triggering sounds, particles, or UI updates directly inside `BindToSimulation`:** Rollback resimulation will replay the same tick multiple times, causing stuttering audio and duplicated effects — drive visuals from `RenderStepped` (`PreRender`) instead.
-- **Calling non-Simulation-Access APIs or yielding inside simulation steps:** Breaks determinism and violates `BindToSimulation` access restrictions.
 
 ## Audit Checklist
 
-- [ ] Project explicitly opted into the Server Authority Client Beta (otherwise use `networking-security` live fallback).
-- [ ] `BindToSimulation` callbacks are 100% synchronous (no yielding), deterministic, and only touch Simulation-Access members.
+- [ ] `Workspace.AuthorityMode` is set to `Enum.AuthorityMode.Server` (enabling `StreamingEnabled`, `Deferred` signals, `UseFixedSimulation`, `NextGenerationReplication`, and IAS).
+- [ ] All mutable rollback state uses Instance **Attributes** (zero plain Luau table state inside `BindToSimulation`).
+- [ ] `BindToSimulation` callbacks are 100% synchronous (no yielding), deterministic, check `GetPredictionStatus`, and only touch Simulation-Access members.
+- [ ] Camera reads use `player:GetCameraState()` (no legacy `CameraAction`) and tool equips avoid direct client `Tool` reparenting.
 - [ ] Zero UI or one-shot VFX mutations occur inside simulation rollback callbacks (handled in `RenderStepped`/`PreRender`).
-- [ ] `Workspace.AuthorityMode` is set to `Server` in Studio (enabling `StreamingEnabled`, `Deferred` signals, `UseFixedSimulation`, `NextGenerationReplication`, and IAS).

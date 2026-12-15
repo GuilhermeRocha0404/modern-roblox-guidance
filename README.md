@@ -66,7 +66,7 @@ node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --fail-on-f
 | **`luau`** (3) | `luau` *(discipline)*, `parallel-luau-actors`, `buffers-and-native-codegen` |
 | **`engine`** (4) | `engine-core` *(discipline)*, `streaming-enabled-models`, `memory-and-connection-cleanup`, `jecs-ecs-architecture` *(ecosystem)* |
 | **`input`** (2) | `input` *(discipline)*, `input-action-system` |
-| **`networking`** (3) | `networking-security` *(discipline)*, `server-authority-beta` *(beta)*, `blink-and-bytenet` *(ecosystem)* |
+| **`networking`** (3) | `networking-security` *(discipline)*, `server-authority-beta`, `blink-and-bytenet` *(ecosystem)* |
 | **`persistence`** (3) | `persistence` *(discipline)*, `profilestore-session-locking` *(ecosystem)*, `marketplace-process-receipt` |
 | **`physics`** (5) | `physics-animation` *(discipline)*, `constraint-movers`, `spatial-queries-shapecast`, `pathfinding-navigation`, `character-controller-manager` |
 | **`ui`** (2) | `ui` *(discipline)*, `ui-styling-sheets` |

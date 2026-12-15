@@ -63,6 +63,6 @@ node "<skill-dir>/scripts/cli.mjs" legacy-scan <path> --json
 
 - **Default Policy (3 tiers)**:
   - **`live`**: Generally available on Roblox servers and clients — use directly without fallbacks.
-  - **`beta`**: Studio Beta or Client Beta (e.g. Engine *Server Authority*) — **MUST** flag its beta status and provide/prefer the `live` fallback for published experiences unless the user explicitly opted into beta-only prototyping.
+  - **`beta`**: Studio Beta or Client Beta (e.g. preview Engine features) — **MUST** flag its beta status and provide/prefer the `live` fallback for published experiences unless the user explicitly opted into beta-only prototyping.
   - **`deprecated`**: Prohibited in new code; replace using the mapped modern guide.
 - **Custom Project Policies**: Respect explicit project policies in `AGENTS.md` or `CLAUDE.md` (for example: `Roblox Baseline: Allow Studio Beta features for local prototyping` or `Roblox Stack: Use ProfileStore + Blink + Jecs by default`).

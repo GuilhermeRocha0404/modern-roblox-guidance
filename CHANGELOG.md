@@ -4,6 +4,12 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-15
+
+### Changed
+- Updated `server-authority-beta` from Client Beta to Full Release (`maturity: live`, July 2026 GA), documenting `Player:GetCameraState()`, Attribute-backed rollback state, `RunService:SetPredictionMode()`, `RunService:GetPredictionStatus()`, and `Workspace.AuthorityMode` / `BasePart:SetNetworkOwner()` behavior while preserving the `server-authority-beta` guide ID for `1.x` SemVer compatibility.
+- Updated `networking-security`, `SKILL.md`, and `README.md` to reflect Server Authority's `live` status.
+
 ## [1.0.1] - 2026-12-15
 
 ### Changed
