@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Run monthly on the 1st at 09:17 UTC to catch Roblox API deprecations/changes
+    - cron: "17 9 1 * *"
+  workflow_dispatch:
 
 jobs:
   validate:
