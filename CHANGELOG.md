@@ -4,6 +4,12 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-15
+
+### Changed
+- Rewrote instructional phrasing in `skills/modern-roblox-guidance/SKILL.md` for clean-room originality (preserving all triggers, CLI commands, and 9.5 KB spill behavior).
+- Added explicit **Acknowledgments & Disclaimers** (non-affiliation with Roblox Corporation or Google) to `README.md`.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

@@ -260,7 +260,7 @@ test("CLI --version and legacy-scan --fail-on-findings behave as documented", ()
   for (const flag of ["--version", "-v"]) {
     const verRes = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: "utf8" });
     assert.equal(verRes.status, 0);
-    assert.equal(verRes.stdout.trim(), "1.0.0");
+    assert.equal(verRes.stdout.trim(), "1.0.1");
   }
 
   const failRes = spawnSync(
