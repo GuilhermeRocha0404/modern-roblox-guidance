@@ -31,7 +31,12 @@ Everything needed to run the skill is **self-contained inside `skills/modern-rob
 Copy the plugin bundle (`plugin.json`, `README.md`, `policies/`, `skills/`) into a **real directory** at `~/.gemini/config/plugins/modern-roblox-guidance-plugin/` (note: on Windows, use a real directory copy rather than a directory junction/symlink so Antigravity's plugin loader discovers it), or copy `skills/modern-roblox-guidance/` into `~/.gemini/config/skills/modern-roblox-guidance/`.
 
 ### Claude Code / Codex / OpenCode / Agent Skills Spec
-Copy or symlink `skills/modern-roblox-guidance/` into your harness's skills folder:
+Install directly from GitHub via Vercel's [Agent Skills](https://github.com/vercel-labs/skills) CLI:
+```sh
+npx skills add GuilhermeRocha0404/modern-roblox-guidance
+```
+
+Or copy/symlink `skills/modern-roblox-guidance/` manually into your harness's skills folder:
 - **Claude Code:** `.claude/skills/modern-roblox-guidance/`
 - **Codex / Agent Skills:** `.agents/skills/modern-roblox-guidance/`
 - **OpenCode:** `.opencode/skills/modern-roblox-guidance/`
@@ -39,6 +44,7 @@ Copy or symlink `skills/modern-roblox-guidance/` into your harness's skills fold
 Optional global CLI binary (from repo root):
 ```sh
 npm link
+modern-roblox-guidance --version
 modern-roblox-guidance search "prevent item duping"
 ```
 
@@ -48,6 +54,7 @@ node skills/modern-roblox-guidance/scripts/cli.mjs search "dash constraint movem
 node skills/modern-roblox-guidance/scripts/cli.mjs retrieve "constraint-movers,physics-animation"
 node skills/modern-roblox-guidance/scripts/cli.mjs list --categories
 node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --json
+node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --fail-on-findings
 ```
 
 ---
@@ -87,6 +94,15 @@ npm run validate:luau
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
 
-## License
+## Public API & SemVer Contract (`v1.0.0`)
 
-[MIT](LICENSE)
+Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantees backward compatibility for:
+- **CLI subcommands & flags:** `search` (`--limit`, `--category`/`-c`), `retrieve` (`--inline`), `list` (`--categories`, `--category`/`-c`), `legacy-scan` (`--json`, `--inline`, `--fail-on-findings`), and `--version` / `-v`.
+- **JSON schemas:** `{ id, category, kind, maturity, description }` in `search`/`list`; `{ version, scannedFiles, findingCount, findings }` in `legacy-scan --json`; and the `{ spilledToFile, bytes, ... }` envelope when output exceeds `9.5 KB` without `--inline`.
+- **Exit codes:** `0` on success, `1` on invalid usage/unknown guide IDs or when `legacy-scan --fail-on-findings` detects findings.
+- **Guide IDs:** All 29 guide IDs listed in the catalog above remain stable across `1.x` releases (new guides may be added in `1.x` minor releases).
+
+## Changelog & License
+
+- [CHANGELOG.md](CHANGELOG.md)
+- [MIT](LICENSE)

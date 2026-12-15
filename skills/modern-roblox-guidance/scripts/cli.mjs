@@ -450,14 +450,32 @@ export function runLegacyScan(targetPath) {
   };
 }
 
+const FALLBACK_VERSION = "1.0.0";
+
+function getCliVersion() {
+  try {
+    const pkgPath = path.resolve(SKILL_ROOT, "..", "..", "package.json");
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      if (typeof pkg.version === "string" && pkg.version.trim()) {
+        return pkg.version.trim();
+      }
+    }
+  } catch {
+    // Self-contained skill installs (e.g. npx skills add) do not copy root package.json.
+  }
+  return FALLBACK_VERSION;
+}
+
 function printHelp() {
-  console.log(`modern-roblox-guidance CLI
+  console.log(`modern-roblox-guidance CLI v${getCliVersion()}
 
 Usage:
   modern-roblox-guidance search "<query>" [--limit N] [--category <cat>]
   modern-roblox-guidance retrieve "<id1>,<id2>" [--inline]
   modern-roblox-guidance list [--categories] [-c <category>]
-  modern-roblox-guidance legacy-scan <path> [--json]
+  modern-roblox-guidance legacy-scan <path> [--json] [--inline] [--fail-on-findings]
+  modern-roblox-guidance --version
 `);
 }
 
@@ -467,6 +485,11 @@ function main() {
 
   if (!cmd || cmd === "--help" || cmd === "-h") {
     printHelp();
+    process.exit(0);
+  }
+
+  if (cmd === "--version" || cmd === "-v") {
+    console.log(getCliVersion());
     process.exit(0);
   }
 
@@ -565,6 +588,7 @@ function main() {
   if (cmd === "legacy-scan") {
     const asJson = args.includes("--json");
     const inline = args.includes("--inline");
+    const failOnFindings = args.includes("--fail-on-findings");
     const target = args.slice(1).find((a) => !a.startsWith("--")) || ".";
     const report = runLegacyScan(target);
     if (asJson) {
@@ -587,6 +611,9 @@ function main() {
             2
           )
         );
+        if (failOnFindings && report.findingCount > 0) {
+          process.exit(1);
+        }
         return;
       }
       console.log(jsonText);
@@ -595,6 +622,9 @@ function main() {
       for (const f of report.findings) {
         console.log(`[${f.severity.toUpperCase()}] ${f.file}:${f.line}:${f.column} (${f.ruleId} -> ${f.guideId}) ${f.message}`);
       }
+    }
+    if (failOnFindings && report.findingCount > 0) {
+      process.exit(1);
     }
     return;
   }

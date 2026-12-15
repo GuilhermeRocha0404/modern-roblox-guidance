@@ -47,3 +47,10 @@ jobs:
       - name: Check Luau snippets against latest upstream libraries (scheduled/manual)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: npm run validate:upstream
+
+      - name: Check Markdown links for link rot (scheduled/manual)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 3 README.md CHANGELOG.md 'skills/**/*.md'
+          fail: false

@@ -255,3 +255,27 @@ test("embedded JSON blocks in guides (e.g. default.project.json) and plugin.json
   const projectJson = JSON.parse(jsonMatch[1]);
   assert.equal(projectJson.tree.Workspace.$ignoreUnknownInstances, true);
 });
+
+test("CLI --version and legacy-scan --fail-on-findings behave as documented", () => {
+  for (const flag of ["--version", "-v"]) {
+    const verRes = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: "utf8" });
+    assert.equal(verRes.status, 0);
+    assert.equal(verRes.stdout.trim(), "1.0.0");
+  }
+
+  const failRes = spawnSync(
+    process.execPath,
+    [CLI_PATH, "legacy-scan", path.join(REPO_ROOT, "tests", "fixtures", "legacy-sample.luau"), "--json", "--inline", "--fail-on-findings"],
+    { encoding: "utf8" }
+  );
+  assert.equal(failRes.status, 1, "Expected exit code 1 when --fail-on-findings sees legacy patterns");
+  const failJson = JSON.parse(failRes.stdout);
+  assert.ok(failJson.findingCount > 0);
+
+  const cleanRes = spawnSync(
+    process.execPath,
+    [CLI_PATH, "legacy-scan", path.join(REPO_ROOT, "tests", "fixtures", "clean-modern.luau"), "--json", "--fail-on-findings"],
+    { encoding: "utf8" }
+  );
+  assert.equal(cleanRes.status, 0, "Expected exit code 0 when --fail-on-findings sees 0 findings");
+});
