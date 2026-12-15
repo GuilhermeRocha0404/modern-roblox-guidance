@@ -1,0 +1,257 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import {
+  loadAllGuides,
+  searchGuides,
+  retrieveGuides,
+  runLegacyScan
+} from "../skills/modern-roblox-guidance/scripts/cli.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const SKILL_MD_PATH = path.join(REPO_ROOT, "skills", "modern-roblox-guidance", "SKILL.md");
+const CLI_PATH = path.join(REPO_ROOT, "skills", "modern-roblox-guidance", "scripts", "cli.mjs");
+
+const VALID_CATEGORIES = new Set([
+  "luau",
+  "engine",
+  "input",
+  "networking",
+  "persistence",
+  "physics",
+  "ui",
+  "audio",
+  "workflow",
+  "assets-3d"
+]);
+const VALID_KINDS = new Set(["discipline", "use-case", "ecosystem"]);
+const VALID_MATURITIES = new Set(["live", "beta", "deprecated"]);
+
+test("SKILL.md stays concise and follows progressive-disclosure rules", () => {
+  const raw = fs.readFileSync(SKILL_MD_PATH, "utf8");
+  const lines = raw.split(/\r?\n/);
+  assert.ok(lines.length <= 105, `SKILL.md too long: ${lines.length} lines (budget <= 105)`);
+  assert.match(raw, /name:\s*modern-roblox-guidance/);
+  assert.match(raw, /DO NOT trigger for:/);
+  assert.match(raw, /legacy-scan/);
+  assert.match(raw, /keepWhen/);
+});
+
+test("all 29 guides satisfy frontmatter schema and line budgets", () => {
+  const guides = loadAllGuides();
+  assert.equal(guides.length, 29, `Expected 29 guides, found ${guides.length}`);
+
+  const seenIds = new Set();
+  for (const g of guides) {
+    assert.ok(!seenIds.has(g.id), `Duplicate guide id: ${g.id}`);
+    seenIds.add(g.id);
+
+    assert.ok(VALID_CATEGORIES.has(g.category), `Invalid category '${g.category}' on ${g.id}`);
+    assert.ok(VALID_KINDS.has(g.kind), `Invalid kind '${g.kind}' on ${g.id}`);
+    assert.ok(VALID_MATURITIES.has(g.maturity), `Invalid maturity '${g.maturity}' on ${g.id}`);
+    assert.ok(g.description.length >= 25 && g.description.length <= 220, `Bad description length on ${g.id}`);
+    assert.ok(g.tags.length >= 3, `Expected >= 3 tags on ${g.id}`);
+
+    const lineCount = g.raw.split(/\r?\n/).length;
+    assert.ok(lineCount <= 220, `Guide ${g.id} exceeds line budget: ${lineCount} lines`);
+    assert.match(g.body, /## Baseline & Support/);
+    assert.match(g.body, /## Audit Checklist/);
+  }
+});
+
+test("search accurately ranks implied-intent and Roblox queries", () => {
+  const cases = [
+    ["prevent item duping", "profilestore-session-locking"],
+    ["robux developer product receipt", "marketplace-process-receipt"],
+    ["dash constraint movement", "constraint-movers"],
+    ["melee spherecast hitbox", "spatial-queries-shapecast"],
+    ["npc obstacle navigation", "pathfinding-navigation"],
+    ["custom physics character controller", "character-controller-manager"],
+    ["multithreading actors sharedtable", "parallel-luau-actors"],
+    ["binary buffer native codegen", "buffers-and-native-codegen"],
+    ["cross platform sprint keybind", "input-action-system"],
+    ["server authoritative exploit validation", "networking-security"],
+    ["server authority rollback beta", "server-authority-beta"],
+    ["blink idl bytenet packet", "blink-and-bytenet"],
+    ["jecs ecs entity query", "jecs-ecs-architecture"],
+    ["streaming enabled atomic model", "streaming-enabled-models"],
+    ["prevent memory leak connections", "memory-and-connection-cleanup"],
+    ["css stylesheet button hover", "ui-styling-sheets"],
+    ["3d spatial audio reverb", "spatial-audio-graph"],
+    ["rojo studio mcp workflow", "rojo-studio-mcp"],
+    ["blender pbr normal map surfaceappearance", "surface-appearance-pbr"],
+    ["modular level kit attachments", "modular-kits-and-attachments"]
+  ];
+
+  for (const [query, expectedTopId] of cases) {
+    const results = searchGuides(query, { limit: 5 });
+    assert.ok(results.length > 0, `Query '${query}' returned no results`);
+    const top2 = results.slice(0, 2).map((r) => r.id);
+    assert.ok(
+      top2.includes(expectedTopId),
+      `Query '${query}' expected '${expectedTopId}' in top 2, got [${top2.join(", ")}]`
+    );
+  }
+});
+
+test("search returns empty results for unrelated non-Roblox queries", () => {
+  const negativeQueries = [
+    "postgres sql migration",
+    "docker compose nginx",
+    "stripe webhook invoice"
+  ];
+  for (const query of negativeQueries) {
+    const results = searchGuides(query);
+    assert.equal(results.length, 0, `Unrelated query '${query}' should return [], got ${JSON.stringify(results)}`);
+  }
+});
+
+test("retrieve supports single, multi-id, and >9.5KB temp file spill", () => {
+  const { found, missing } = retrieveGuides(["luau,input-action-system"]);
+  assert.equal(missing.length, 0);
+  assert.deepEqual(
+    found.map((g) => g.id),
+    ["luau", "input-action-system"]
+  );
+
+  // Trigger temp-file spill with 5 guides via CLI
+  const spillRes = spawnSync(
+    process.execPath,
+    [CLI_PATH, "retrieve", "luau,engine-core,networking-security,persistence,physics-animation"],
+    { encoding: "utf8" }
+  );
+  assert.equal(spillRes.status, 0);
+  const parsed = JSON.parse(spillRes.stdout);
+  assert.ok(parsed.spilledToFile && fs.existsSync(parsed.spilledToFile), "Expected temp spill file to exist");
+  assert.ok(parsed.bytes > 9500);
+  fs.unlinkSync(parsed.spilledToFile);
+});
+
+test("legacy-scan detects true legacy patterns and avoids comment/string false positives", () => {
+  const legacyReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures", "legacy-sample.luau"));
+  const ruleIds = new Set(legacyReport.findings.map((f) => f.ruleId));
+
+  const expectedRules = [
+    "legacy-missing-strict",
+    "legacy-wait-spawn-delay",
+    "legacy-tick-global",
+    "legacy-deprecated-globals",
+    "legacy-while-wait-loop",
+    "legacy-pairs-ipairs",
+    "legacy-instance-new-parent",
+    "legacy-body-movers",
+    "legacy-ray-findpart",
+    "legacy-findpath-async",
+    "legacy-humanoid-load-animation",
+    "legacy-collision-group-id",
+    "legacy-runservice-stepped",
+    "legacy-remote-invoke-client",
+    "legacy-datastore-setasync",
+    "legacy-profileservice",
+    "legacy-prompt-product-purchase-finished",
+    "legacy-chat-service",
+    "legacy-context-action-service"
+  ];
+
+  for (const expected of expectedRules) {
+    assert.ok(ruleIds.has(expected), `Expected legacy-scan to detect '${expected}'`);
+  }
+
+  // Every finding must carry keepWhen and dropWhen rubrics
+  for (const f of legacyReport.findings) {
+    assert.ok(f.keepWhen && f.keepWhen.length > 10, `Missing keepWhen on ${f.ruleId}`);
+    assert.ok(f.dropWhen && f.dropWhen.length > 10, `Missing dropWhen on ${f.ruleId}`);
+  }
+
+  // Clean modern file with comment/string traps must yield 0 findings
+  const cleanReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures", "clean-modern.luau"));
+  assert.equal(
+    cleanReport.findingCount,
+    0,
+    `Expected 0 false positives on clean-modern.luau, got: ${JSON.stringify(cleanReport.findings, null, 2)}`
+  );
+
+  // Generated Blink file must not trigger legacy-missing-strict
+  const blinkReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures", "generated-blink.luau"));
+  assert.equal(blinkReport.findingCount, 0, `Generated Blink file should have 0 findings`);
+
+  // Directory scan on tests/fixtures must ignore Packages/vendor-legacy.luau
+  const dirReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures"));
+  assert.ok(
+    !dirReport.findings.some((f) => f.file.includes("Packages/")),
+    "legacy-scan must ignore Packages/ vendor directory"
+  );
+
+  // Same-line deduplication: ProfileService:LoadProfileAsync on line 43 should emit only 1 finding for that line
+  const profileLine43Hits = legacyReport.findings.filter(
+    (f) => f.ruleId === "legacy-profileservice" && f.line === 43
+  );
+  assert.equal(profileLine43Hits.length, 1, "Expected deduplicated 1 hit per (ruleId, line)");
+
+  // CLI legacy-scan --json spills to temp file when output > 9.5 KB
+  const scanCliRes = spawnSync(
+    process.execPath,
+    [CLI_PATH, "legacy-scan", path.join(REPO_ROOT, "tests", "fixtures"), "--json"],
+    { encoding: "utf8" }
+  );
+  assert.equal(scanCliRes.status, 0);
+  const scanPayload = JSON.parse(scanCliRes.stdout);
+  assert.ok(scanPayload.spilledToFile && fs.existsSync(scanPayload.spilledToFile), "Expected legacy-scan spill file");
+  const spilledJson = JSON.parse(fs.readFileSync(scanPayload.spilledToFile, "utf8"));
+  assert.equal(spilledJson.scannedFiles, 4);
+  fs.unlinkSync(scanPayload.spilledToFile);
+
+  // Deprecated Rust Studio MCP config detection (rule #20)
+  const mcpReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures", "mcp-legacy.json"));
+  assert.ok(mcpReport.findings.some((f) => f.ruleId === "legacy-studio-rust-mcp"));
+});
+
+test("search filters out irrelevant tail noise on focused queries", () => {
+  const results = searchGuides("prevent item duping", { limit: 5 });
+  const ids = results.map((r) => r.id);
+  assert.equal(ids[0], "profilestore-session-locking");
+  assert.ok(!ids.includes("ui"), `Expected 'ui' to be filtered out of 'prevent item duping', got [${ids.join(", ")}]`);
+});
+
+test("CLI runs cleanly from an external working directory with spaces in repo path", () => {
+  const res = spawnSync(process.execPath, [CLI_PATH, "search", "dash constraint movement"], {
+    cwd: os.tmpdir(),
+    encoding: "utf8"
+  });
+  assert.equal(res.status, 0, `CLI failed from external cwd: ${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed[0].id, "constraint-movers");
+});
+
+test("embedded JSON blocks in guides (e.g. default.project.json) and plugin.json are valid", () => {
+  const plugin = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "plugin.json"), "utf8"));
+  const allowedKeys = new Set([
+    "name",
+    "displayName",
+    "description",
+    "logo",
+    "suggestedPrompts",
+    "version",
+    "author",
+    "homepage",
+    "repository",
+    "disabled"
+  ]);
+  for (const key of Object.keys(plugin)) {
+    assert.ok(allowedKeys.has(key), `Unexpected non-standard key in plugin.json: ${key}`);
+  }
+
+  const rojoGuide = fs.readFileSync(
+    path.join(REPO_ROOT, "skills", "modern-roblox-guidance", "guides", "workflow", "rojo-studio-mcp.md"),
+    "utf8"
+  );
+  const jsonMatch = rojoGuide.match(/```json\r?\n([\s\S]*?)```/);
+  assert.ok(jsonMatch, "Expected JSON block in rojo-studio-mcp.md");
+  const projectJson = JSON.parse(jsonMatch[1]);
+  assert.equal(projectJson.tree.Workspace.$ignoreUnknownInstances, true);
+});

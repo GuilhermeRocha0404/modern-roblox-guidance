@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "roblox": {
+      "command": "npx",
+      "args": ["studio-rust-mcp-server"]
+    }
+  }
+}

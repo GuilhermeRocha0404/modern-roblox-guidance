@@ -1,0 +1,36 @@
+{
+  "name": "modern-roblox-guidance",
+  "version": "1.0.0",
+  "description": "Progressive-disclosure technical guidance, CLI retrieval, and deterministic legacy scanner for modern Roblox and Luau development.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "modern-roblox-guidance": "./skills/modern-roblox-guidance/scripts/cli.mjs"
+  },
+  "files": [
+    "skills/modern-roblox-guidance",
+    "plugin.json",
+    "policies",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/cli.test.mjs",
+    "fetch:roblox": "node scripts/validate/fetch-roblox-sources.mjs",
+    "validate:apis": "node scripts/validate/audit-apis.mjs",
+    "validate:luau": "node scripts/validate/check-luau-snippets.mjs",
+    "validate:all": "node --test tests/cli.test.mjs && node scripts/validate/audit-apis.mjs && node scripts/validate/check-luau-snippets.mjs"
+  },
+  "keywords": [
+    "roblox",
+    "luau",
+    "agent-skills",
+    "mcp",
+    "rojo",
+    "best-practices",
+    "game-dev"
+  ]
+}

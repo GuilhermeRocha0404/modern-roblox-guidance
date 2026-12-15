@@ -1,0 +1,8 @@
+.cache/
+node_modules/
+.DS_Store
+Thumbs.db
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock

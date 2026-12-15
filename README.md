@@ -1,0 +1,92 @@
+# Modern Roblox Guidance
+
+Progressive-disclosure technical guidance, zero-dependency CLI retrieval, and a deterministic legacy code scanner for **modern Roblox & Luau game development** — modeled directly on Google's [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance).
+
+Designed for AI coding agents (**Antigravity**, **Claude Code**, **Codex**, **OpenCode**, **Gemini CLI**) so they stay current with Roblox Engine APIs, `--!strict` Luau, server-authoritative security, modern physics/UI/audio, Rojo + Studio MCP workflows, and Blender-to-Studio 3D pipelines — **without bloating the context window**.
+
+---
+
+## Why This Exists
+
+AI coding agents frequently default to obsolete Roblox patterns from older training data (`wait()`, `BodyVelocity`, `Ray.new`, `Humanoid:LoadAnimation`, `LegacyChatService`, `ProfileService`, `SetAsync` without session locking, `PromptProductPurchaseFinished` for Robux grants, or the deprecated `Roblox/studio-rust-mcp-server`).
+
+**Modern Roblox Guidance** solves this with:
+
+- **Ultra-light entry point:** `SKILL.md` is ~68 lines. Guides are loaded **on demand** via `search` → `retrieve`.
+- **Platform-first, ecosystem-aware:** Core discipline and use-case guides teach native Roblox Engine & Luau APIs; community ecosystem recipes (**Jecs**, **Blink/ByteNet**, **ProfileStore**) live in isolated guides with clear "when to use vs. skip" criteria.
+- **3-tier "Roblox Baseline" maturity policy:**
+  - `live` — Stable in production; use directly.
+  - `beta` — Studio/Client Beta (e.g., Engine *Server Authority*); flagged explicitly with a `live` fallback unless the project overrides policy.
+  - `deprecated` — Prohibited in new code and caught by `legacy-scan`.
+- **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 20 legacy/security rules, returning false-positive rubrics for safe automated modernization.
+- **Objective external verification:** Every recommended Roblox API is audited against the official `API-Dump.json`, and every modern Luau code block across all 29 guides is compiled with `luau-lsp analyze` (`--!strict` against `globalTypes.d.luau`) and linted with `selene`.
+
+---
+
+## Cross-Harness Installation & Usage
+
+Everything needed to run the skill is **self-contained inside `skills/modern-roblox-guidance/`** (zero npm runtime dependencies, Node.js >= 18).
+
+### Antigravity / Plugin
+Copy the plugin bundle (`plugin.json`, `README.md`, `policies/`, `skills/`) into a **real directory** at `~/.gemini/config/plugins/modern-roblox-guidance-plugin/` (note: on Windows, use a real directory copy rather than a directory junction/symlink so Antigravity's plugin loader discovers it), or copy `skills/modern-roblox-guidance/` into `~/.gemini/config/skills/modern-roblox-guidance/`.
+
+### Claude Code / Codex / OpenCode / Agent Skills Spec
+Copy or symlink `skills/modern-roblox-guidance/` into your harness's skills folder:
+- **Claude Code:** `.claude/skills/modern-roblox-guidance/`
+- **Codex / Agent Skills:** `.agents/skills/modern-roblox-guidance/`
+- **OpenCode:** `.opencode/skills/modern-roblox-guidance/`
+
+Optional global CLI binary (from repo root):
+```sh
+npm link
+modern-roblox-guidance search "prevent item duping"
+```
+
+Or run directly with Node (works identically on Windows PowerShell, macOS, and Linux):
+```sh
+node skills/modern-roblox-guidance/scripts/cli.mjs search "dash constraint movement"
+node skills/modern-roblox-guidance/scripts/cli.mjs retrieve "constraint-movers,physics-animation"
+node skills/modern-roblox-guidance/scripts/cli.mjs list --categories
+node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --json
+```
+
+---
+
+## Guide Catalog (29 Guides · 10 Categories)
+
+| Category | Guides |
+| :--- | :--- |
+| **`luau`** (3) | `luau` *(discipline)*, `parallel-luau-actors`, `buffers-and-native-codegen` |
+| **`engine`** (4) | `engine-core` *(discipline)*, `streaming-enabled-models`, `memory-and-connection-cleanup`, `jecs-ecs-architecture` *(ecosystem)* |
+| **`input`** (2) | `input` *(discipline)*, `input-action-system` |
+| **`networking`** (3) | `networking-security` *(discipline)*, `server-authority-beta` *(beta)*, `blink-and-bytenet` *(ecosystem)* |
+| **`persistence`** (3) | `persistence` *(discipline)*, `profilestore-session-locking` *(ecosystem)*, `marketplace-process-receipt` |
+| **`physics`** (5) | `physics-animation` *(discipline)*, `constraint-movers`, `spatial-queries-shapecast`, `pathfinding-navigation`, `character-controller-manager` |
+| **`ui`** (2) | `ui` *(discipline)*, `ui-styling-sheets` |
+| **`audio`** (2) | `audio` *(discipline)*, `spatial-audio-graph` |
+| **`workflow`** (2) | `workflow` *(discipline)*, `rojo-studio-mcp` |
+| **`assets-3d`** (3) | `assets-3d` *(discipline)*, `surface-appearance-pbr`, `modular-kits-and-attachments` |
+
+---
+
+## Validation & Quality Gates
+
+```sh
+# 1. Run CLI, search relevance, token budget, and legacy-scan tests
+npm test
+
+# 2. Fetch latest official Roblox API-Dump.json & globalTypes.d.luau into .cache/roblox/
+npm run fetch:roblox
+
+# 3. Audit every recommended API in all 29 guides against official API-Dump.json
+npm run validate:apis
+
+# 4. Extract all modern Luau snippets and verify with luau-lsp (--!strict) + selene
+npm run validate:luau
+```
+
+> Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
+
+## License
+
+[MIT](LICENSE)

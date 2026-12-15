@@ -1,0 +1,33 @@
+name: Validate Modern Roblox Guidance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run CLI, search, token budget, and legacy-scan tests
+        run: npm test
+
+      - name: Fetch latest official Roblox API-Dump.json & globalTypes.d.luau
+        run: npm run fetch:roblox
+
+      - name: Audit all recommended Roblox APIs against API-Dump.json
+        run: npm run validate:apis
+
+      - name: Install Rokit toolchain (luau-lsp + selene)
+        uses: rojo-rbx/setup-rokit@v0.1.2
+
+      - name: Validate all modern Luau snippets (--!strict + selene)
+        run: npm run validate:luau

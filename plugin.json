@@ -1,0 +1,11 @@
+{
+  "name": "modern-roblox-guidance-plugin",
+  "displayName": "Modern Roblox Guidance",
+  "description": "Keep your coding agent aligned with modern Roblox Engine APIs, strict Luau, server-authoritative networking, and 3D asset pipelines.",
+  "suggestedPrompts": [
+    "Audit this Roblox project with legacy-scan and list verified modernization opportunities",
+    "Implement cross-platform sprint and jump controls using Roblox's Input Action System",
+    "Set up server-authoritative combat networking and safe player persistence with ProfileStore"
+  ],
+  "version": "1.0.0"
+}
