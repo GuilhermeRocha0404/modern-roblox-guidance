@@ -16,7 +16,7 @@ AI coding agents frequently default to obsolete Roblox patterns from older train
 - **Platform-first, ecosystem-aware:** Core discipline and use-case guides teach native Roblox Engine & Luau APIs; community ecosystem recipes (**Jecs**, **Blink/ByteNet**, **ProfileStore**) live in isolated guides with clear "when to use vs. skip" criteria.
 - **3-tier "Roblox Baseline" maturity policy:**
   - `live` — Stable in production; use directly.
-  - `beta` — Studio/Client Beta (e.g., Engine *Server Authority*); flagged explicitly with a `live` fallback unless the project overrides policy.
+  - `beta` — Studio/Client Beta (e.g., upcoming Engine preview features); flagged explicitly with a `live` fallback unless the project overrides policy.
   - `deprecated` — Prohibited in new code and caught by `legacy-scan`.
 - **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 20 legacy/security rules, returning false-positive rubrics for safe automated modernization.
 - **Objective external verification:** Every recommended Roblox API is audited against the official `API-Dump.json`, and every modern Luau code block across all 29 guides is compiled with `luau-lsp analyze` (`--!strict` against `globalTypes.d.luau`) and linted with `selene`.
@@ -97,7 +97,7 @@ npm run validate:freshness
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
 
-## Public API & SemVer Contract (`v1.1.0`)
+## Public API & SemVer Contract (`v1.1.1`)
 
 Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantees backward compatibility for:
 - **CLI subcommands & flags:** `search` (`--limit`, `--category`/`-c`), `retrieve` (`--inline`), `list` (`--categories`, `--category`/`-c`), `legacy-scan` (`--json`, `--inline`, `--fail-on-findings`), and `--version` / `-v`.

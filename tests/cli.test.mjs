@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  parseFrontmatter,
   loadAllGuides,
   searchGuides,
   retrieveGuides,
@@ -261,7 +262,7 @@ test("CLI --version and legacy-scan --fail-on-findings behave as documented", ()
   for (const flag of ["--version", "-v"]) {
     const verRes = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: "utf8" });
     assert.equal(verRes.status, 0);
-    assert.equal(verRes.stdout.trim(), "1.1.0");
+    assert.equal(verRes.stdout.trim(), "1.1.1");
   }
 
   const failRes = spawnSync(
@@ -318,11 +319,12 @@ test("canonical alias resolution works cleanly without catalog duplication", () 
 
 test("all 29 guides pass freshness SLA, last-verified schema, and maturity coherence lint", () => {
   const guides = loadAllGuides();
-  const report = checkGuideFreshness(guides);
+  // Pin reference clock in unit tests so PR CI stays time-invariant; validate:freshness uses wall clock.
+  const report = checkGuideFreshness(guides, { now: new Date("2026-12-15T00:00:00Z") });
   assert.ok(report.ok, `Freshness/coherence errors:\n${report.errors.join("\n")}`);
 
   // Regression guard: ensure live guides with historical 'Client Beta graduated' prose do not false-positive,
-  // while stale beta policy phrases and stale dates DO fail.
+  // while stale beta policy phrases, bold **Status:** `beta`, unknown maturities, and SLA boundaries DO fail.
   const syntheticLiveGraduated = {
     id: "example-live",
     aliases: [],
@@ -338,14 +340,105 @@ test("all 29 guides pass freshness SLA, last-verified schema, and maturity coher
     ...syntheticLiveGraduated,
     body: "- **Status:** `live` (requires beta opt-in in Studio)."
   };
-  const expiredBeta = {
+  const badBoldBetaStatus = {
+    ...syntheticLiveGraduated,
+    body: "- **Status:** `beta` (preview feature)."
+  };
+  const badMaturity = { ...syntheticLiveGraduated, maturity: "preview" };
+  const badCalendarDate = { ...syntheticLiveGraduated, lastVerified: "2026-02-30" };
+  const futureMinus2 = { ...syntheticLiveGraduated, lastVerified: "2026-12-17" };
+  const futureMinus1Slack = { ...syntheticLiveGraduated, lastVerified: "2026-12-16" };
+  const boundaryLive180 = {
+    ...syntheticLiveGraduated,
+    lastVerified: "2026-06-18"
+  };
+  const boundaryBeta60 = {
     id: "preview-thing",
     aliases: [],
     maturity: "beta",
-    lastVerified: "2026-09-01",
+    lastVerified: "2026-10-16",
     body: "- **Status:** `beta`."
   };
+  const duplicateAliasA = { ...syntheticLiveGraduated, id: "a", aliases: ["shared-alias"] };
+  const duplicateAliasB = { ...syntheticLiveGraduated, id: "b", aliases: ["shared-alias"] };
+  const collidingAlias = { ...syntheticLiveGraduated, id: "b", aliases: ["example-live"] };
+
   assert.equal(checkGuideFreshness([badBetaId], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
   assert.equal(checkGuideFreshness([badBetaProse], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
-  assert.equal(checkGuideFreshness([expiredBeta], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([badBoldBetaStatus], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([badMaturity], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([badCalendarDate], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([futureMinus2], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([futureMinus1Slack], { now: new Date("2026-12-15T00:00:00Z") }).ok, true);
+  assert.equal(checkGuideFreshness([boundaryLive180], { now: new Date("2026-12-15T00:00:00Z") }).ok, true);
+  assert.equal(checkGuideFreshness([boundaryLive180], { now: new Date("2026-12-16T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([boundaryBeta60], { now: new Date("2026-12-15T00:00:00Z") }).ok, true);
+  assert.equal(checkGuideFreshness([boundaryBeta60], { now: new Date("2026-12-16T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([duplicateAliasA, duplicateAliasB], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+  assert.equal(checkGuideFreshness([syntheticLiveGraduated, collidingAlias], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
+
+  const freshnessScript = path.join(REPO_ROOT, "scripts", "validate", "check-freshness.mjs");
+  const okCli = spawnSync(process.execPath, [freshnessScript, "--now=2026-12-15"], { encoding: "utf8" });
+  assert.equal(okCli.status, 0);
+  const expiredCli = spawnSync(process.execPath, [freshnessScript, "--now=2027-06-14"], { encoding: "utf8" });
+  assert.equal(expiredCli.status, 1);
+});
+
+test("YAML inline arrays, CLI error exit codes, strict flags, list, and alias spill work as contracted", () => {
+  const { meta } = parseFrontmatter('---\nname: sample\naliases: ["old-a", "old-b"]\ntags: [one, two]\n---\nBody');
+  assert.deepEqual(meta.aliases, ["old-a", "old-b"]);
+  assert.deepEqual(meta.tags, ["one", "two"]);
+
+  // Bare 'beta' must not match live server-authority solely via deprecated alias suffix
+  assert.equal(searchGuides("beta").some((r) => r.id === "server-authority"), false);
+  assert.equal(searchGuides("server authority beta")[0].id, "server-authority");
+
+  // Canonical-then-alias order deduplicates without dropping deprecation notice
+  const canonFirst = retrieveGuides(["server-authority", "server-authority-beta"]);
+  assert.equal(canonFirst.found.length, 1);
+  assert.equal(canonFirst.found[0].id, "server-authority");
+  assert.deepEqual(canonFirst.deprecatedAliases, [
+    { alias: "server-authority-beta", canonicalId: "server-authority" }
+  ]);
+
+  // Partial missing IDs must exit 1 and emit both deprecation + unknown errors
+  const partialRes = spawnSync(process.execPath, [CLI_PATH, "retrieve", "server-authority-beta,nonexistent", "--inline"], {
+    encoding: "utf8"
+  });
+  assert.equal(partialRes.status, 1);
+  assert.match(partialRes.stderr, /\[deprecated\]/);
+  assert.match(partialRes.stderr, /Unknown guide id\(s\): nonexistent/);
+
+  // Spill >9.5 KB via alias returns valid JSON spill envelope on stdout and deprecation warning on stderr
+  const aliasSpill = spawnSync(
+    process.execPath,
+    [CLI_PATH, "retrieve", "server-authority-beta,luau,engine-core,networking-security"],
+    { encoding: "utf8" }
+  );
+  assert.equal(aliasSpill.status, 0);
+  assert.match(aliasSpill.stderr, /\[deprecated\]/);
+  const spillJson = JSON.parse(aliasSpill.stdout);
+  assert.ok(spillJson.spilledToFile && fs.existsSync(spillJson.spilledToFile));
+  assert.ok(spillJson.guides.includes("server-authority"));
+  fs.unlinkSync(spillJson.spilledToFile);
+
+  // Strict flag validation & list subcommand
+  for (const badArgs of [
+    ["search", "--limit", "0", "luau"],
+    ["search", "--limit", "-1", "luau"],
+    ["search", "--unknown", "luau"],
+    ["retrieve", "-v", "luau"],
+    ["list", "-c"],
+    ["list", "--bogus"]
+  ]) {
+    const r = spawnSync(process.execPath, [CLI_PATH, ...badArgs], { encoding: "utf8" });
+    assert.equal(r.status, 1, `Expected exit 1 for CLI args [${badArgs.join(" ")}]`);
+  }
+
+  const listNet = spawnSync(process.execPath, [CLI_PATH, "list", "-c", "networking"], { encoding: "utf8" });
+  assert.equal(listNet.status, 0);
+  assert.deepEqual(
+    JSON.parse(listNet.stdout).map((g) => g.id),
+    ["blink-and-bytenet", "networking-security", "server-authority"]
+  );
 });

@@ -60,7 +60,7 @@ Under `Enum.AuthorityMode.Server`, clients cannot hold network ownership of inst
 - **MANDATORY:** Store all mutable simulation state (cooldowns, boost timers, ammo, custom flags) in **Attributes** on predicted instances — plain Luau tables and local variables are invisible to engine rollback and cause persistent mispredictions.
 - **MANDATORY:** Only read or mutate Engine API members tagged with **Simulation Access** inside `BindToSimulation` callbacks (for example, `BasePart.AssemblyLinearVelocity` and Attributes on predicted instances).
 - **MANDATORY:** Never yield inside a `BindToSimulation` callback — no `task.wait()`, no `WaitForChild()`, no async service calls. Every step must finish synchronously within the tick.
-- **MANDATORY:** Never mutate `GuiObject` / UI trees or trigger one-shot cosmetic VFX inside simulation steps (rollbacks re-run simulation callbacks multiple times per frame). Read state in `RenderStepped` (`PreRender`) to update UI and visuals.
+- **MANDATORY:** Never mutate `GuiObject` / UI trees or trigger one-shot cosmetic VFX inside simulation steps (rollbacks re-run simulation callbacks multiple times per frame). Read state in `PreRender` (`RenderStepped`) to update UI and visuals.
 - **DO:** Use `RunService:GetPredictionStatus(context)` to skip `Enum.PredictionStatus.None` instances and `player:GetCameraState()` for server-authoritative look/aim direction.
 - **DO NOT:** Use `math.random()` with unseeded global state inside predicted simulation logic — use deterministic `Random.new(seed)` derived from tick/entity state.
 
@@ -100,7 +100,7 @@ return {
 - **Storing simulation state in plain Luau tables or upvalues:** Rollback cannot rewind plain Luau memory, causing client/server desync and rubber-banding — store rollback-tracked state in **Attributes**.
 - **Using deprecated `CameraContext.CameraAction` for camera sync:** Removed in the July 2026 Full Release; use `player:GetCameraState()` on client (`LocalPlayer`) or server (`Player`).
 - **Calling `BasePart:SetNetworkOwner()` under Server Authority:** Clients cannot own physics under `Enum.AuthorityMode.Server`; control local prediction with `RunService:SetPredictionMode()` instead.
-- **Triggering sounds, particles, or UI updates directly inside `BindToSimulation`:** Rollback resimulation will replay the same tick multiple times, causing stuttering audio and duplicated effects — drive visuals from `RenderStepped` (`PreRender`) instead.
+- **Triggering sounds, particles, or UI updates directly inside `BindToSimulation`:** Rollback resimulation will replay the same tick multiple times, causing stuttering audio and duplicated effects — drive visuals from `PreRender` (`RenderStepped`) instead.
 
 ## Audit Checklist
 
@@ -108,4 +108,4 @@ return {
 - [ ] All mutable rollback state uses Instance **Attributes** (zero plain Luau table state inside `BindToSimulation`).
 - [ ] `BindToSimulation` callbacks are 100% synchronous (no yielding), deterministic, check `GetPredictionStatus`, and only touch Simulation-Access members.
 - [ ] Camera reads use `player:GetCameraState()` (no legacy `CameraAction`) and tool equips avoid direct client `Tool` reparenting.
-- [ ] Zero UI or one-shot VFX mutations occur inside simulation rollback callbacks (handled in `RenderStepped`/`PreRender`).
+- [ ] Zero UI or one-shot VFX mutations occur inside simulation rollback callbacks (handled in `PreRender`/`RenderStepped`).

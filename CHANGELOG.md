@@ -4,6 +4,14 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-15
+
+### Fixed
+- **Freshness & Coherence Guardrails (`check-freshness.mjs`, `cli.test.mjs`):** Updated `COHERENCE_BETA_PROSE_RE` to detect bold Markdown `**Status:** \`beta\``, enforced `VALID_MATURITIES`, pinned `npm test`'s synthetic clock so PR CI stays time-invariant past 180 days (while `npm run validate:freshness` continues enforcing wall-clock SLAs on monthly CI), and expanded boundary/negative freshness tests.
+- **`ByteNetMax` Default `MAX_BUFFER_SIZE` (`blink-and-bytenet`):** Corrected back to **`8192` bytes/s** (configurable via attribute) matching upstream `Elitriare/ByteNet-Max` (`src/process/server.luau`).
+- **CLI Contract & Parsing (`cli.mjs`):** Enforced exit code `1` whenever any requested `retrieve` ID is missing, validated `--limit`, `--category`, and unknown flags across `search`/`retrieve`/`list`/`legacy-scan`, supported inline YAML `[a, b]` arrays in `parseFrontmatter()`, and excluded lifecycle stop tokens (`beta`/`preview`/`experimental`) from alias tokenization in `search`.
+- **Documentation Alignment (`README.md`, `server-authority.md`):** Replaced the stale *Server Authority* `beta` example in `README.md` with generic preview phrasing and prioritized `PreRender` (`RenderStepped`) wording in `server-authority.md`.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added
@@ -14,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Opaque Canonical ID for Server Authority:** Renamed `server-authority-beta` → `server-authority` (`aliases: ["server-authority-beta"]`), retaining `server-authority-beta` for 2 `MINOR` releases (`1.1.x` and `1.2.x`) before scheduled removal in `v1.3.0`. Updated `networking-security`, `README.md`, and `tests/cli.test.mjs`.
 - **Primary-Source 2026 Content Audit across all 29 guides:**
   - `input-action-system`: updated baseline note to reflect June 2026 Full Release (GA) and October 2026 Input Action Manager release.
-  - `blink-and-bytenet`: corrected ByteNetMax default `MAX_BUFFER_SIZE` to `4096` bytes/s.
+  - `blink-and-bytenet`: edited ByteNetMax default `MAX_BUFFER_SIZE` note (subsequently restored to upstream `8192` bytes/s in `v1.1.1`).
   - `spatial-audio-graph`: corrected `AudioEmitter` default roll-off to inverse-square and documented `Enum.DistanceAttenuationMode` + `DistanceAttenuationBounds`.
   - `ui-styling-sheets`: added May 2026 Full Release features (`StyleRule:SetPropertyTransition`, `StyleQuery` / `@ViewportDisplaySizeSmall`, `@PreferredInputGamepad`).
   - `assets-3d`: updated 3D Importer menu path (`File` / `Home -> Import`), Full Release glTF/GLB rigged/animation support, and clarifying auto-decimation vs. manual Blender triangle budgets.

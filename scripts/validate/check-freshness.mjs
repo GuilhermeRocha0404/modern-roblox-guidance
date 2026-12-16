@@ -5,9 +5,10 @@ import { loadAllGuides } from "../../skills/modern-roblox-guidance/scripts/cli.m
 
 export const DEFAULT_BETA_MAX_DAYS = 60;
 export const DEFAULT_LIVE_MAX_DAYS = 180;
+export const VALID_MATURITIES = new Set(["live", "beta", "deprecated"]);
 export const COHERENCE_BETA_ID_RE = /(^|-)beta(-|$)/i;
 export const COHERENCE_BETA_PROSE_RE =
-  /(\bStatus:\s*`?beta`?\b|\bClient Beta constraints\b|\bbeta opt-in\b|\bonly in Studio Beta\b|\bnot yet available in live\b)/i;
+  /(?:\*{0,2}\bStatus\*{0,2}:\*{0,2}\s*`?beta`?\b|\bClient Beta constraints\b|\bbeta opt-in\b|\bonly in Studio Beta\b|\bnot yet available in live\b)/i;
 
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 86_400_000;
@@ -46,6 +47,10 @@ export function checkGuideFreshness(
   const seenAliases = new Map();
 
   for (const guide of guides) {
+    if (!VALID_MATURITIES.has(guide.maturity)) {
+      errors.push(`${guide.id}: invalid maturity '${String(guide.maturity)}' (expected live, beta, or deprecated)`);
+      continue;
+    }
     if (guide.maturity === "beta") {
       betaGuides.push({ id: guide.id, lastVerified: guide.lastVerified });
     }

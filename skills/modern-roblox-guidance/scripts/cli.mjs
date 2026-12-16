@@ -132,6 +132,15 @@ export function parseFrontmatter(content) {
       if (val === "") {
         meta[key] = [];
         currentListKey = key;
+      } else if (val.startsWith("[") && val.endsWith("]")) {
+        const inner = val.slice(1, -1).trim();
+        meta[key] = inner
+          ? inner
+              .split(",")
+              .map((item) => stripQuotes(item.trim()))
+              .filter(Boolean)
+          : [];
+        currentListKey = null;
       } else {
         meta[key] = stripQuotes(val);
         currentListKey = null;
@@ -212,9 +221,10 @@ export function searchGuides(query, options = {}) {
 
     const idLower = guide.id.toLowerCase();
     const aliasLowerList = (guide.aliases || []).map((a) => a.toLowerCase());
+    const ALIAS_STOP_TOKENS = new Set(["beta", "preview", "experimental"]);
     const idAndAliasTokens = new Set([
       ...tokenize(guide.id),
-      ...(guide.aliases || []).flatMap((a) => tokenize(a))
+      ...(guide.aliases || []).flatMap((a) => tokenize(a)).filter((t) => !ALIAS_STOP_TOKENS.has(t))
     ]);
     const catLower = guide.category.toLowerCase();
     const descLower = guide.description.toLowerCase();
@@ -476,7 +486,7 @@ export function runLegacyScan(targetPath) {
   };
 }
 
-const FALLBACK_VERSION = "1.1.0";
+const FALLBACK_VERSION = "1.1.1";
 
 function getCliVersion() {
   try {
@@ -505,6 +515,11 @@ Usage:
 `);
 }
 
+function failUsage(message) {
+  console.error(message);
+  process.exit(1);
+}
+
 function main() {
   const args = process.argv.slice(2);
   const cmd = args[0];
@@ -524,13 +539,28 @@ function main() {
     let category = null;
     const queryParts = [];
     for (let i = 1; i < args.length; i++) {
-      if (args[i] === "--limit" && args[i + 1]) {
-        limit = Number(args[++i]) || 8;
-      } else if ((args[i] === "--category" || args[i] === "-c") && args[i + 1]) {
-        category = args[++i];
+      const arg = args[i];
+      if (arg === "--limit") {
+        const rawLimit = args[++i];
+        const parsedLimit = rawLimit !== undefined && /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+        if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
+          failUsage(`Invalid --limit value '${rawLimit ?? ""}' (expected positive integer).`);
+        }
+        limit = parsedLimit;
+      } else if (arg === "--category" || arg === "-c") {
+        const rawCat = args[++i];
+        if (!rawCat || rawCat.startsWith("-")) {
+          failUsage(`Missing value for ${arg}.`);
+        }
+        category = rawCat;
+      } else if (arg.startsWith("-")) {
+        failUsage(`Unknown flag for search: ${arg}`);
       } else {
-        queryParts.push(args[i]);
+        queryParts.push(arg);
       }
+    }
+    if (queryParts.length === 0) {
+      failUsage("Usage: modern-roblox-guidance search <query> [--limit N] [--category <cat>]");
     }
     const results = searchGuides(queryParts.join(" "), { limit, category });
     console.log(JSON.stringify(results, null, 2));
@@ -538,11 +568,20 @@ function main() {
   }
 
   if (cmd === "retrieve") {
-    const inline = args.includes("--inline");
-    const ids = args.slice(1).filter((a) => !a.startsWith("--"));
+    let inline = false;
+    const ids = [];
+    for (let i = 1; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === "--inline") {
+        inline = true;
+      } else if (arg.startsWith("-")) {
+        failUsage(`Unknown flag for retrieve: ${arg}`);
+      } else {
+        ids.push(arg);
+      }
+    }
     if (ids.length === 0) {
-      console.error("Usage: modern-roblox-guidance retrieve <id1>,<id2>");
-      process.exit(1);
+      failUsage("Usage: modern-roblox-guidance retrieve <id1>,<id2> [--inline]");
     }
     const { found, missing, deprecatedAliases } = retrieveGuides(ids);
     for (const { alias, canonicalId } of deprecatedAliases) {
@@ -551,7 +590,7 @@ function main() {
       );
     }
     if (missing.length > 0) {
-      console.error(`Unknown guide id(s): ${missing.join(", ")}`);
+      failUsage(`Unknown guide id(s): ${missing.join(", ")}`);
     }
     if (found.length === 0) {
       process.exit(1);
@@ -587,17 +626,27 @@ function main() {
 
   if (cmd === "list") {
     const guides = loadAllGuides();
-    if (args.includes("--categories")) {
+    let categoriesOnly = false;
+    let category = null;
+    for (let i = 1; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === "--categories") {
+        categoriesOnly = true;
+      } else if (arg === "-c" || arg === "--category") {
+        const rawCat = args[++i];
+        if (!rawCat || rawCat.startsWith("-")) {
+          failUsage(`Missing value for ${arg}.`);
+        }
+        category = rawCat;
+      } else {
+        failUsage(`Unknown argument for list: ${arg}`);
+      }
+    }
+    if (categoriesOnly) {
       const counts = {};
       for (const g of guides) counts[g.category] = (counts[g.category] || 0) + 1;
       console.log(JSON.stringify(counts, null, 2));
       return;
-    }
-    let category = null;
-    for (let i = 1; i < args.length; i++) {
-      if ((args[i] === "-c" || args[i] === "--category") && args[i + 1]) {
-        category = args[++i];
-      }
     }
     const filtered = category ? guides.filter((g) => g.category === category) : guides;
     console.log(
@@ -617,10 +666,28 @@ function main() {
   }
 
   if (cmd === "legacy-scan") {
-    const asJson = args.includes("--json");
-    const inline = args.includes("--inline");
-    const failOnFindings = args.includes("--fail-on-findings");
-    const target = args.slice(1).find((a) => !a.startsWith("--")) || ".";
+    let asJson = false;
+    let inline = false;
+    let failOnFindings = false;
+    const targets = [];
+    for (let i = 1; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === "--json") {
+        asJson = true;
+      } else if (arg === "--inline") {
+        inline = true;
+      } else if (arg === "--fail-on-findings") {
+        failOnFindings = true;
+      } else if (arg.startsWith("-")) {
+        failUsage(`Unknown flag for legacy-scan: ${arg}`);
+      } else {
+        targets.push(arg);
+      }
+    }
+    if (targets.length > 1) {
+      failUsage("Usage: modern-roblox-guidance legacy-scan [path] [--json] [--inline] [--fail-on-findings]");
+    }
+    const target = targets[0] || ".";
     const report = runLegacyScan(target);
     if (asJson) {
       const jsonText = JSON.stringify(report, null, 2);
