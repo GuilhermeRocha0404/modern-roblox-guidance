@@ -9,15 +9,18 @@ on:
     - cron: "17 9 1 * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -30,16 +33,29 @@ jobs:
       - name: Audit all recommended Roblox APIs against API-Dump.json
         run: npm run validate:apis
 
+      - name: Cache Rokit toolchain
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.rokit/bin
+            ~/.rokit/tool-storage
+          key: rokit-${{ runner.os }}-${{ hashFiles('rokit.toml') }}
+
       - name: Install Rokit toolchain (luau-lsp + selene)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$HOME/.rokit/bin"
-          gh release download -R rojo-rbx/rokit -p '*linux-x86_64.zip' -D /tmp/rokit
-          unzip -q /tmp/rokit/*linux-x86_64.zip -d "$HOME/.rokit/bin"
-          chmod +x "$HOME/.rokit/bin/rokit"
+          if [ ! -x "$HOME/.rokit/bin/rokit" ]; then
+            gh release download -R rojo-rbx/rokit -p '*linux-x86_64.zip' -D /tmp/rokit
+            unzip -q /tmp/rokit/*linux-x86_64.zip -d "$HOME/.rokit/bin"
+            chmod +x "$HOME/.rokit/bin/rokit"
+          fi
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --remove >/dev/null 2>&1 || true
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GH_TOKEN" --skip-parse --skip-verify
           "$HOME/.rokit/bin/rokit" install --no-trust-check
+          rm -f "$HOME/.rokit/auth.toml"
 
       - name: Validate all modern Luau snippets (--!strict + selene)
         run: npm run validate:luau
