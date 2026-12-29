@@ -4,6 +4,16 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-29
+
+### Fixed
+- **`InputContext.Sink` semantics (`input-action-system`):** Corrected the `MANDATORY` rule to match the official `InputContext.Sink` reference: `Sink = true` only stops processing in contexts of **lower** `Priority`; contexts with the **same** `Priority` still receive the input.
+
+### Added
+- **`MouseDelta` / `TouchDelta` bindings (`input-action-system`):** Documented that both `Enum.KeyCode` values report pixels, so `InputBinding.Scale` (official tutorial uses `0.01`) is needed for camera/look controls.
+
+### Changed
+- `input-action-system` `last-verified` bumped to `2026-12-29`; the freshness test's pinned reference clock moved to `2026-12-29` (synthetic boundary cases keep `2026-12-15`).
 ## [1.1.1] - 2026-12-15
 
 ### Fixed

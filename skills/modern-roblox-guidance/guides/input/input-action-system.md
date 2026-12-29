@@ -4,7 +4,7 @@ description: Map cross-platform keyboard, gamepad, and touch controls to abstrac
 category: input
 kind: use-case
 maturity: live
-last-verified: 2026-12-15
+last-verified: 2026-12-29
 roblox-apis:
   - InputContext
   - InputContext.Sink
@@ -41,7 +41,8 @@ tags:
 | Hardware mapping | Multiple child `InputBinding` instances (Keyboard, Gamepad, `UIButton`) per `InputAction` | Separate `UserInputService` and mobile button scripts |
 | Reading state | `action.Pressed`, `action.Released`, `action.StateChanged`, `action:GetState()` | Tracking custom `keysDown[KeyCode]` dictionaries |
 
-- **MANDATORY:** Define one `InputContext` per gameplay mode (`GameplayContext`, `VehicleContext`, `MenuContext`), set `.Priority` cleanly, and set **`InputContext.Sink = true`** on higher-priority modal/menu contexts so they actually sink lower-priority gameplay inputs.
+- **MANDATORY:** Define one `InputContext` per gameplay mode (`GameplayContext`, `VehicleContext`, `MenuContext`), set `.Priority` cleanly, and set **`InputContext.Sink = true`** on higher-priority modal/menu contexts. `Sink = true` only stops bound inputs from being processed by `InputAction`s in contexts of **lower** `Priority`; contexts with the **same** `Priority` still receive the input.
+- **DO:** For camera/look controls, bind `Enum.KeyCode.MouseDelta` and `Enum.KeyCode.TouchDelta` on an `InputBinding`. Both report values in **pixels**, so set `InputBinding.Scale` (the official tutorial uses `0.01`) to convert them to a usable range.
 - **DO:** Attach at least a keyboard `InputBinding` and a gamepad `InputBinding` (plus a `UIButton` binding for touch where relevant) under each `InputAction`.
 - **DO:** Read continuous input (`Direction1D` / `Direction2D`) via `action:GetState()` inside `PreRender` or `PreSimulation` and discrete edges via `action.Pressed` / `action.Released`.
 - **DO NOT:** Hardcode hardware `KeyCode` checks inside gameplay logic when the action is already represented by an `InputAction`.

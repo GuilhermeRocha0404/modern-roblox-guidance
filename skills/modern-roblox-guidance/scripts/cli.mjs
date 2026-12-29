@@ -486,7 +486,7 @@ export function runLegacyScan(targetPath) {
   };
 }
 
-const FALLBACK_VERSION = "1.1.1";
+const FALLBACK_VERSION = "1.1.2";
 
 function getCliVersion() {
   try {
