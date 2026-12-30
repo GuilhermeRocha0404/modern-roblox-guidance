@@ -112,5 +112,8 @@ return CooldownTracker
 
 - [Luau syntax](https://luau.org/syntax/) and [performance](https://luau.org/performance/)
 - [Variables and `const`](https://create.roblox.com/docs/luau/variables)
+- [Type checking](https://create.roblox.com/docs/luau/type-checking) and [type refinements](https://luau.org/types/type-refinements/)
+- [`DateTime`](https://create.roblox.com/docs/reference/engine/datatypes/DateTime) and [`table`](https://create.roblox.com/docs/reference/engine/libraries/table)
+- [`pcall` / `xpcall` reference](https://create.roblox.com/docs/reference/engine/globals/LuaGlobals) and [Luau library](https://luau.org/library/) (what can yield)
 - [Roblox globals](https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals), [`os`](https://create.roblox.com/docs/reference/engine/libraries/os), [`task`](https://create.roblox.com/docs/reference/engine/libraries/task)
 - [`Workspace:GetServerTimeNow`](https://create.roblox.com/docs/reference/engine/classes/Workspace#GetServerTimeNow)
