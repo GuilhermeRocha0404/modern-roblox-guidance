@@ -10,6 +10,9 @@ roblox-apis:
   - DataStoreService.GetDataStore
   - DataStore.UpdateAsync
   - DataStoreSetOptions
+  - DataStoreIncrementOptions
+  - DataStoreGetOptions
+  - DataStoreService.GetRequestBudgetForRequestType
   - MemoryStoreService
   - DataModel.BindToClose
   - RunService.IsStudio
@@ -37,29 +40,32 @@ tags:
 | Need | Modern Pattern (`DO`) | Legacy / Dangerous (`DO NOT`) |
 | :--- | :--- | :--- |
 | Saving mutable player/game state | `DataStore:UpdateAsync(key, transformFn)` with atomic read-modify-write | `DataStore:SetAsync(key, data)` (blindly overwrites newer writes from another server!) |
-| Cross-server ephemeral state (queues, matchmaking, trade locks) | `MemoryStoreService` (`SortedMap`, `HashMap`, `Queue`) with TTL | Polling `DataStoreService` every few seconds (throttles and corrupts budget) |
+| Cross-server ephemeral state (queues, matchmaking, auctions) | `MemoryStoreService` (`SortedMap`, `HashMap`, `Queue`) with TTL | Polling `DataStoreService` every few seconds (uses up the request budget and gets throttled) |
 | Server shutdown flush | `game:BindToClose` starting every pending save concurrently and waiting for them | Relying only on `PlayerRemoving` (shutdown can terminate before saves finish) |
 | GDPR / Right-to-Erasure | Key names containing the user ID (e.g. `User_{UserId}`) + automated RTBF deletion templates; also associate `{ player.UserId }` with each write | Keys that no template or deletion workflow can match to a user |
 | Schema evolution | Include `schemaVersion: number` and migrate forward inside `UpdateAsync` | Breaking existing player tables when adding new fields |
 
-- **MANDATORY:** Always wrap every `DataStoreService` and `MemoryStoreService` call in `pcall` with bounded exponential backoff retries — network calls fail intermittently in production.
-- **MANDATORY:** Never save data if initial load failed (`loadSucceeded == false`); saving default starter data over a failed load permanently wipes a player's progress.
+- **MANDATORY:** Always wrap every `DataStoreService` and `MemoryStoreService` call in `pcall`, and retry transient failures with bounded exponential backoff and random jitter — network calls fail intermittently in production. Do not retry invalid requests (for example error `102 KeyNameLimit` or `105 ValueTooLarge`); they fail again.
+- **MANDATORY:** Never save data if initial load failed (`loadSucceeded == false`); saving default starter data over a failed load wipes a player's progress. Let the player play with default data marked as unsaveable, tell them clearly, and block purchases, which cannot be saved.
 - **DO:** Budget for the experience-level limits, in requests per minute for standard data stores: read `300 + CCU × 40`, write `300 + CCU × 20`, list `300 + CCU × 2`, remove `300 + CCU × 40`. `UpdateAsync` consumes both read and write budgets, and game servers share them with Open Cloud. Latest-version storage is capped at `500 MB + 1 MB × lifetime users` ([limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits)).
-- **DO:** Size MemoryStore usage to its game-wide memory quota of `64 KB + 1.2 KB × users`; give entries a TTL so they are evicted.
-- **MANDATORY:** Pass user IDs and metadata on **every** write (`return newData, userIds, metadata` in `UpdateAsync`; in `SetAsync` and `IncrementAsync`, user IDs are the 3rd argument and custom metadata goes in a `DataStoreSetOptions` 4th argument). Omitting them loses the existing values.
-- **DO:** Set up [right-to-be-forgotten](https://create.roblox.com/docs/cloud-services/data-stores/right-to-be-forgotten) templates in the Data Stores Manager. If your key schema cannot be matched by them, use the right-to-erasure webhook with your own deletion workflow.
-- **DO NOT:** Save on every coin pickup or stat tick — batch changes in server memory and save on an interval (Roblox's player data sample uses 180 seconds), on `PlayerRemoving`, on critical transactions (purchases/trades), and in `BindToClose`.
-- **MANDATORY:** Retry writes **in order per key**, or an older retry can overwrite newer data. A failed call has an unknown outcome: the backend may have completed the write.
+- **DO:** Budget per server too. The defaults are `60 + players × 40` requests per minute for standard reads and for writes; read what is left with `GetRequestBudgetForRequestType`. Throttled requests wait in queues of 30 requests each (get, set, ordered get, ordered set); when a queue is full, requests fail.
+- **DO:** Keep each value to at most 4,194,304 characters once serialized (measure with `HttpService:JSONEncode`), and data store names, keys and scopes at 50 characters or fewer. Per-key throughput is limited to 4 MB written and 25 MB read per minute.
+- **DO:** Size MemoryStore usage to its game-wide memory quota of `64 KB + 1.2 KB × users`. Entries expire within 45 days at most: set the shortest expiration that works and delete entries you are done with, because writes that need more memory fail once the quota is full. Requests are limited to `1000 + 120 × concurrent users` request units per minute.
+- **MANDATORY:** Pass user IDs and metadata on **every** write (`return newData, userIds, metadata` in `UpdateAsync`; in `SetAsync` and `IncrementAsync`, user IDs are the 3rd argument and custom metadata goes in the 4th: a `DataStoreSetOptions` for `SetAsync`, a `DataStoreIncrementOptions` for `IncrementAsync`). Omitting them loses the existing values.
+- **DO:** Set up [right-to-be-forgotten](https://create.roblox.com/docs/cloud-services/data-stores/right-to-be-forgotten) templates in the Data Stores Manager. The `{UserId}` token is case-sensitive. If your key schema cannot be matched by them, use the right-to-erasure webhook with your own deletion workflow.
+- **DO NOT:** Save on every coin pickup or stat tick — batch changes in server memory and save on an interval (Roblox's player data sample uses 180 seconds), on `PlayerRemoving`, on critical transactions (purchases/trades), and in `BindToClose`. Start each player's save loop after a random delay so servers do not all write at once.
+- **MANDATORY:** Retry writes **in order per key**, or an older retry can overwrite newer data. A failed call can have an unknown outcome: the backend may have completed the write.
 - **DO:** Keep the `UpdateAsync` callback free of yields (no `task.wait` or web calls).
 - **DO:** Remember that `GetAsync` returns a value cached on the server for 4 seconds; pass a `DataStoreGetOptions` with `UseCache = false` to verify a write.
-- **DO:** Stay under the per-key throughput of 4 MB written and 25 MB read per minute. MemoryStore also limits requests to `1000 + 120 × concurrent users` request units per minute.
-- **DO:** Test in a separate published copy of the game. With Studio API access enabled, Studio reads and writes the **same data** as live servers.
+- **DO:** Test in a separate published copy of the game. With Studio API access enabled, Studio reads and writes the **same data stores** as live servers. MemoryStore data is isolated between Studio and production.
+- **DO:** Take a data store snapshot (Open Cloud, once a day) before publishing a change to your save format. Only the first write to a key in each UTC hour creates a new version; later writes in that hour permanently overwrite the previous data. Versions expire 30 days after a new write overwrites them.
 
 ## Core Implementation
 
 ```luau
 --!strict
 -- Native DataStoreService atomic save using UpdateAsync + retry + GDPR UserIds.
+-- Unknown fields are preserved, because every write replaces the whole value.
 
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
@@ -101,62 +107,64 @@ local function finishTurn(key: string, ticket: number): ()
 	end
 end
 
-local function reconcile(raw: any): PlayerRecord
-	local base: PlayerRecord = {
-		schemaVersion = CURRENT_SCHEMA_VERSION,
-		coins = 0,
-		xp = 0,
-		appliedTransactions = {},
-		transactionOrder = {},
-	}
-	if typeof(raw) == "table" then
-		if typeof(raw.coins) == "number" then
-			base.coins = raw.coins
-		end
-		if typeof(raw.xp) == "number" then
-			base.xp = raw.xp
-		end
-		if typeof(raw.appliedTransactions) == "table" then
-			base.appliedTransactions = raw.appliedTransactions
-		end
-		if typeof(raw.transactionOrder) == "table" then
-			base.transactionOrder = raw.transactionOrder
+-- Returns nil if the stored value must not be overwritten: malformed, or written by a newer schema.
+local function migrate(raw: any): PlayerRecord?
+	local record: any = if raw == nil then {} else raw
+	if typeof(record) ~= "table" then
+		return nil
+	end
+	local version = if record.schemaVersion == nil then 1 else record.schemaVersion
+	if typeof(version) ~= "number" or version > CURRENT_SCHEMA_VERSION then
+		return nil
+	end
+	-- When the schema changes, upgrade one version at a time here (if version < 2 then ...).
+	record.schemaVersion = CURRENT_SCHEMA_VERSION
+	local defaults: { [string]: any } = { coins = 0, xp = 0, appliedTransactions = {}, transactionOrder = {} }
+	for field, default in defaults do
+		if record[field] == nil then
+			record[field] = default
+		elseif typeof(record[field]) ~= typeof(default) then
+			return nil
 		end
 	end
-	return base
+	return record
 end
 
 local function recordTransactionBounded(record: PlayerRecord, transactionId: string): ()
 	record.appliedTransactions[transactionId] = true
 	table.insert(record.transactionOrder, transactionId)
 	while #record.transactionOrder > MAX_STORED_TRANSACTIONS do
-		local oldest = table.remove(record.transactionOrder, 1)
-		if oldest ~= nil then
-			record.appliedTransactions[oldest] = nil
-		end
+		record.appliedTransactions[table.remove(record.transactionOrder, 1) :: string] = nil
 	end
 end
 
-local function savePlayerDelta(
-	userId: number,
-	transactionId: string,
-	coinsDelta: number,
-	xpDelta: number
-): boolean
+-- Grant items only when this returns true. On "DataStoreError" the write may still have gone
+-- through, so call again with the same transactionId.
+local function savePlayerDelta(userId: number, transactionId: string, coinsDelta: number, xpDelta: number): (boolean, string?)
 	local key = `User_{userId}`
 	inFlightSaves += 1
 	local succeeded = false
+	local rejection: string? = nil
 	local ticket = waitForTurn(key)
 
 	for attempt = 1, MAX_RETRIES do
 		local ok, err = pcall(function()
 			playerStore:UpdateAsync(key, function(oldValue: any, keyInfo: DataStoreKeyInfo?): (any, { number }?, { [string]: any }?)
-				local record = reconcile(oldValue)
+				rejection = nil -- The callback can run more than once.
+				local record = migrate(oldValue)
+				if record == nil then
+					rejection = "UnsafeToOverwrite"
+					return nil, nil, nil
+				end
 				if record.appliedTransactions[transactionId] == true then
 					-- Already committed on a prior attempt whose response timed out; abort safely.
 					return nil, nil, nil
 				end
-				record.coins = math.max(0, record.coins + coinsDelta)
+				if record.coins + coinsDelta < 0 then
+					rejection = "InsufficientCoins"
+					return nil, nil, nil
+				end
+				record.coins += coinsDelta
 				record.xp = math.max(0, record.xp + xpDelta)
 				recordTransactionBounded(record, transactionId)
 				local metadata = if keyInfo ~= nil then keyInfo:GetMetadata() else nil
@@ -164,51 +172,48 @@ local function savePlayerDelta(
 			end)
 		end)
 		if ok then
-			succeeded = true
+			succeeded = rejection == nil
 			break
 		end
 		warn(`UpdateAsync attempt {attempt} failed for {key}: {tostring(err)}`)
 		if attempt < MAX_RETRIES then
-			-- Bounded exponential backoff with jitter.
+			-- Bounded exponential backoff with jitter. Simplified: invalid requests are retried too.
 			task.wait((2 ^ (attempt - 1)) + math.random() * 0.5)
 		end
 	end
 
 	finishTurn(key, ticket)
 	inFlightSaves -= 1
-	return succeeded
+	return succeeded, if succeeded then nil else rejection or "DataStoreError"
 end
 
 -- Only waits for saves already started. A game that buffers data in memory must also
 -- start its pending saves here. The server shuts down after 30 seconds regardless.
 game:BindToClose(function()
-	local maxWaitSeconds = if RunService:IsStudio() then 2 else 25
-	local deadline = os.clock() + maxWaitSeconds
+	local deadline = os.clock() + (if RunService:IsStudio() then 2 else 25)
 	while inFlightSaves > 0 and os.clock() < deadline do
 		task.wait(0.1)
 	end
 end)
 
-return {
-	savePlayerDelta = savePlayerDelta,
-}
+return { savePlayerDelta = savePlayerDelta }
 ```
 
 ## Common AI Anti-Patterns
 
-- **Saving default profile after `GetAsync` fails:** If Roblox DataStores have a brief outage, kicking the player or entering read-only mode prevents wiping years of progress.
-- **Calling `SetAsync` inside `PlayerRemoving` without session locking:** When a player server-hops fast, the old server's `SetAsync` can finish *after* the new server loads, causing item duplication (duping) or rollback.
-- **Storing `Vector3`, `CFrame`, `Color3`, or `Instance` directly in DataStores:** They do not serialize (error `104 CantStoreValue`). Convert to plain tables first (for example `Vector3` to `{ x, y, z }`). Strings must also be valid UTF-8.
+- **Saving default profile after `GetAsync` fails:** During a brief outage this wipes years of progress. Mark the session as failed to load and never save it. Kicking the player also works, but Roblox recommends letting them play with a clear message.
+- **Saving an in-memory copy without session locking:** When a player server-hops fast, the old server's save can finish *after* the new server loads, causing item duplication (duping) or rollback. Switching `SetAsync` to `UpdateAsync` does not fix this if the callback just returns the old copy.
+- **Storing `Vector3`, `CFrame`, `Color3`, or `Instance` directly in DataStores:** They do not serialize: the call fails (error `104 CantStoreValue`) or the value is stored as `nil`. Convert to plain tables first (for example `Vector3` to `{ x, y, z }`). Do not store `inf`, `-inf` or `nan`, and keep strings valid UTF-8.
 
 ## Audit Checklist
 
 - [ ] Mutable DataStore writes use `UpdateAsync` (or ProfileStore), never blind `SetAsync`.
 - [ ] Failed initial loads NEVER overwrite stored data on disconnect.
-- [ ] Every DataStore call is wrapped in `pcall` with bounded retries and associates `{ player.UserId }`.
+- [ ] Every DataStore call is wrapped in `pcall` with bounded retries, ordered per key.
 - [ ] `game:BindToClose` starts pending saves and waits for them (30 second server limit).
-- [ ] Retries are ordered per key, and every write passes user IDs and metadata.
+- [ ] Every write passes user IDs (`{ player.UserId }`) and metadata, keeps unknown fields, and refuses malformed or newer-schema records.
 - [ ] Right-to-be-forgotten is covered by key templates or a webhook workflow.
 
 ## Sources
 
-- Roblox Creator Docs, [Data stores](https://create.roblox.com/docs/cloud-services/data-stores): overview, error codes and limits, best practices, caching, right to be forgotten; [`DataModel:BindToClose`](https://create.roblox.com/docs/reference/engine/classes/DataModel#BindToClose); [Memory stores](https://create.roblox.com/docs/cloud-services/memory-stores).
+- Roblox Creator Docs, [Data stores](https://create.roblox.com/docs/cloud-services/data-stores): overview, error codes and limits, best practices, versioning and caching, right to be forgotten; [player data and purchasing sample](https://create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing); [right-to-erasure webhook](https://create.roblox.com/docs/cloud/webhooks/automate-right-to-erasure); [`DataModel:BindToClose`](https://create.roblox.com/docs/reference/engine/classes/DataModel#BindToClose); [Memory stores](https://create.roblox.com/docs/cloud-services/memory-stores).
