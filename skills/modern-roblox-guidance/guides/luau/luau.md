@@ -4,7 +4,7 @@ description: Write strict, allocation-conscious modern Luau using --!strict, the
 category: luau
 kind: discipline
 maturity: live
-last-verified: 2026-12-15
+last-verified: 2026-12-30
 roblox-apis:
   - Workspace.GetServerTimeNow
 tags:
@@ -34,16 +34,17 @@ tags:
 | :--- | :--- | :--- |
 | Type checking | `--!strict` at line 1 + explicit exported types | Untyped files or `--!nocheck` |
 | Scheduling | `task.wait`, `task.spawn`, `task.delay`, `task.defer`, `task.cancel` | `wait()`, `spawn()`, `delay()` |
-| Iteration | Generalized iteration: `for key, value in tbl do` (default) | `pairs(tbl)`; or unneeded `ipairs(tbl)` (not deprecated — keep `ipairs` only when intentionally stopping at `nil` holes or iterating the array prefix of a mixed table) |
-| Timestamps / deltas | `os.clock()` (deltas/profiling), `workspace:GetServerTimeNow()` (synced), `DateTime.now()` (wall time) | `tick()`, `elapsedTime()` |
-| Protected calls | `pcall` / `xpcall` (yield-safe in Luau) | `ypcall` |
+| Iteration | Generalized iteration: `for key, value in tbl do` (default) | Unneeded `pairs(tbl)` / `ipairs(tbl)` (neither is deprecated; keep them for code that must also run on vanilla Lua, and keep `ipairs` when intentionally stopping at `nil` holes or iterating the array prefix of a mixed table) |
+| Timestamps / deltas | `os.clock()` (deltas/profiling), `workspace:GetServerTimeNow()` (synced), `DateTime.now()` (wall time), `time()` (seconds the game instance has been running) | `elapsedTime()` (deprecated); `tick()` (not officially deprecated, but unreliable); `os.time()` in new work (use `DateTime`) |
+| Protected calls | `pcall` / `xpcall` (the protected function can yield in Luau; the `xpcall` error handler cannot yield or error) | `ypcall` |
 | Array allocation | `table.create(count)` for known sizes; `table.clear(tbl)` to reuse | Growing arrays repeatedly or allocating throwaway tables per frame |
-| String formatting | String interpolation `` `HP: {hp}/{maxHp}` `` or `string.format` | Repeated `..` concatenation inside hot loops |
+| String formatting | String interpolation `` `HP: {hp}/{maxHp}` `` or `string.format` | *Recommendation:* avoid repeated `..` concatenation inside hot loops |
 
 - **MANDATORY:** Put `--!strict` on line 1 of every first-party `.luau` module.
-- **MANDATORY:** Use `task.wait(duration)` instead of `wait()`; `wait()` runs on a throttled 30 Hz legacy queue and silently delays resumption under load.
-- **DO:** Narrow nullable values with early guards (`if not value then return end`) so Luau's New Type Solver refines types cleanly without `:: any` casts.
-- **DO NOT:** Use `while task.wait() do` or `while wait() do` as an infinite loop condition; bind to events or write an explicit `while isRunning do` condition with `task.wait(interval)` inside the body.
+- **MANDATORY:** Use `task.wait(duration)` instead of `wait()`; `wait()` is deprecated and throttled: it waits at least 29 ms, and can wait longer under throttling.
+- **DO:** Narrow nullable values with early guards (`if not value then return end`) so Luau refines the type without `:: any` casts.
+- **DO:** Use `const` instead of `local` for a variable or function that must not be reassigned. `const` does not freeze a table's contents; use `table.freeze()` for that (the freeze is shallow: nested tables stay writable).
+- *Recommendation:* do not use `while task.wait() do` or `while wait() do` as an infinite loop condition; bind to events or write an explicit `while isRunning do` condition with `task.wait(interval)` inside the body.
 
 ## Core Implementation
 
@@ -94,14 +95,22 @@ return CooldownTracker
 
 ## Common AI Anti-Patterns
 
-- **Casting away type errors with `:: any`:** Hides real nil-dereference bugs; prefer narrowing (`if typeof(x) == "number"`) or explicit union/optional types.
-- **Using `tick()` for server-client synchronization:** `tick()` reflects the device's local timezone and drifts between client and server. Always use `workspace:GetServerTimeNow()` for synchronized gameplay timestamps.
-- **Mutating a table's keys by inserting during iteration:** Collect keys to mutate or delete into a preallocated list, or only clear existing keys safely.
-- **Spawning unbounded `task.delay` timers without cancellation:** Store the returned `thread` and call `task.cancel(thread)` on state teardown so stale callbacks never fire.
+- **Casting away type errors with `:: any`:** *Recommendation:* it hides real nil-dereference bugs; prefer narrowing (`if typeof(x) == "number"`) or explicit union/optional types.
+- **Using `tick()` for server-client synchronization:** `tick()` reads the local device clock, can be off by up to one second, and returns inconsistent results across time zones and operating systems. Use `workspace:GetServerTimeNow()` for synchronized gameplay timestamps (under Server Authority, `time()` is also synchronized between client and server). On the client it is an approximation of server time whose value never decreases, and it errors if the client is not connected.
+- **Trusting `GetServerTimeNow()` for timed rewards:** It is not suitable for them, because it is not secure compared with tracking the timer on the server; keep reward timers server-side.
+- **Mutating a table's keys during iteration:** You may modify or clear the **current** entry. Modifying entries for other keys has unspecified behavior (except that non-`nil` items inserted at `#t+1` of a gap-free array are visited, in order). *Recommendation:* collect changes to other keys in a separate (preallocated) list and apply them after the loop.
+- **Spawning unbounded `task.delay` timers without cancellation:** *Recommendation:* store the returned `thread` and call `task.cancel(thread)` on state teardown so stale callbacks never fire.
 
 ## Audit Checklist
 
 - [ ] File begins with `--!strict` and contains no unnecessary `:: any` escapes.
-- [ ] Zero calls to `wait`, `spawn`, `delay`, `tick`, `ypcall`, `elapsedTime`, or redundant `pairs` (prefer generalized iteration; use `ipairs` only when stopping at `nil` holes is intentional).
-- [ ] Hot loops avoid per-frame table/closure allocations and string concatenation.
-- [ ] All scheduled `task.delay` / `task.spawn` threads have clear lifetime or `task.cancel` cleanup.
+- [ ] Zero calls to `wait`, `spawn`, `delay`, `tick`, `ypcall`, `elapsedTime`, `os.time` (in new work), or redundant `pairs` (prefer generalized iteration; use `ipairs` only when stopping at `nil` holes is intentional; code that must also run on vanilla Lua may keep both).
+- [ ] Hot loops avoid per-frame table/closure allocations and (*Recommendation*) string concatenation.
+- [ ] (*Recommendation*) All scheduled `task.delay` / `task.spawn` threads have clear lifetime or `task.cancel` cleanup.
+
+## Sources
+
+- [Luau syntax](https://luau.org/syntax/) and [performance](https://luau.org/performance/)
+- [Variables and `const`](https://create.roblox.com/docs/luau/variables)
+- [Roblox globals](https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals), [`os`](https://create.roblox.com/docs/reference/engine/libraries/os), [`task`](https://create.roblox.com/docs/reference/engine/libraries/task)
+- [`Workspace:GetServerTimeNow`](https://create.roblox.com/docs/reference/engine/classes/Workspace#GetServerTimeNow)
