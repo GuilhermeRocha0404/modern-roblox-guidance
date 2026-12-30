@@ -267,7 +267,7 @@ export const LEGACY_RULES = [
     severity: "high",
     fileScope: "luau",
     pattern: /(?::(?:CreateCollisionGroup|SetPartCollisionGroup|GetCollisionGroupId)\s*\(|\.CollisionGroupId\b)/g,
-    message: "Deprecated numeric CollisionGroup API. Use PhysicsService:RegisterCollisionGroup(name) and BasePart.CollisionGroup = name.",
+    message: "Deprecated numeric CollisionGroup API. Use workspace:RegisterCollisionGroup(name) and BasePart.CollisionGroup = name.",
     keepWhen: "Configuring physics collision filtering.",
     dropWhen: "One-off migration tool converting an older Roblox place file."
   },

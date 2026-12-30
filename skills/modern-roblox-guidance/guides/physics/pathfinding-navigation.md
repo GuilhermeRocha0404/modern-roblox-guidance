@@ -31,6 +31,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` across Roblox servers.
+- **Limits:** the straight-line distance from start to finish must not exceed 3,000 studs, and a computation can fail earlier by exceeding 20,000 nodes.
 - **Why It Matters:** `FindPathAsync` / `ComputeRawPathAsync` / `ComputeSmoothPathAsync` are deprecated, and naive AI-generated loops calling `ComputeAsync` every frame destroy server frame budgets.
 
 ## Modern Pattern vs. Legacy
@@ -53,7 +54,6 @@ tags:
 ```luau
 --!strict
 -- Throttled, cancellable NPC path follower using CreatePath + ComputeAsync + Blocked recovery.
-
 local PathfindingService = game:GetService("PathfindingService")
 
 export type AgentConfig = {
@@ -63,12 +63,7 @@ export type AgentConfig = {
 	AgentCanClimb: boolean,
 	Costs: { [string]: number }?,
 }
-
-local function computeSafeWaypoints(
-	startPos: Vector3,
-	goalPos: Vector3,
-	config: AgentConfig
-): (Path?, { PathWaypoint }?)
+local function computeSafeWaypoints(startPos: Vector3, goalPos: Vector3, config: AgentConfig): (Path?, { PathWaypoint }?)
 	local path = PathfindingService:CreatePath({
 		AgentRadius = config.AgentRadius,
 		AgentHeight = config.AgentHeight,
@@ -95,7 +90,9 @@ local function followPath(
 	rootPart: BasePart,
 	goalPos: Vector3,
 	config: AgentConfig,
-	onFinished: (reached: boolean) -> ()
+	onFinished: (reached: boolean) -> (),
+	-- Traverses a PathfindingLink (may yield); return false to abort.
+	onCustomAction: ((waypoint: PathWaypoint) -> boolean)?
 ): () -> ()
 	local path, waypoints = computeSafeWaypoints(rootPart.Position, goalPos, config)
 	if path == nil or waypoints == nil or #waypoints < 2 then
@@ -107,32 +104,25 @@ local function followPath(
 	end
 
 	local finished = false
+	local traversing = false
 	local currentIndex = 2
-	local moveConn: RBXScriptConnection? = nil
-	local blockedConn: RBXScriptConnection? = nil
-	local diedConn: RBXScriptConnection? = nil
-	local destroyingConn: RBXScriptConnection? = nil
+	local connections: { RBXScriptConnection } = {} -- all released in finish()
 	local timeoutThread: thread? = nil
+
+	local function cancelTimeout(): ()
+		if timeoutThread ~= nil and coroutine.status(timeoutThread) == "suspended" then
+			pcall(task.cancel, timeoutThread)
+		end
+	end
 
 	local function finish(reached: boolean): ()
 		if finished then
 			return
 		end
 		finished = true
-		if timeoutThread ~= nil and coroutine.status(timeoutThread) == "suspended" then
-			pcall(task.cancel, timeoutThread)
-		end
-		if moveConn ~= nil then
-			moveConn:Disconnect()
-		end
-		if blockedConn ~= nil then
-			blockedConn:Disconnect()
-		end
-		if diedConn ~= nil then
-			diedConn:Disconnect()
-		end
-		if destroyingConn ~= nil then
-			destroyingConn:Disconnect()
+		cancelTimeout() -- also drops the pending segment timer
+		for _, connection in connections do
+			connection:Disconnect()
 		end
 		path:Destroy()
 		onFinished(reached)
@@ -143,9 +133,7 @@ local function followPath(
 			finish(false)
 			return
 		end
-		if timeoutThread ~= nil and coroutine.status(timeoutThread) == "suspended" then
-			pcall(task.cancel, timeoutThread)
-		end
+		cancelTimeout()
 		local wp = waypoints[currentIndex]
 		if wp.Action == Enum.PathWaypointAction.Jump then
 			humanoid.Jump = true
@@ -158,24 +146,44 @@ local function followPath(
 	end
 
 	-- Event-driven traversal: Blocked, Died, Destroying, or cancel() abort immediately without waiting on :Wait().
-	blockedConn = path.Blocked:Connect(function(blockedIndex: number)
+	table.insert(connections, path.Blocked:Connect(function(blockedIndex: number)
 		if blockedIndex >= currentIndex then
 			finish(false)
 		end
-	end)
-	diedConn = humanoid.Died:Connect(function()
+	end))
+	table.insert(connections, humanoid.Died:Connect(function()
 		finish(false)
-	end)
-	destroyingConn = humanoid.Destroying:Once(function()
+	end))
+	table.insert(connections, humanoid.Destroying:Once(function()
 		finish(false)
-	end)
-	moveConn = humanoid.MoveToFinished:Connect(function(reached: boolean)
-		if finished then
+	end))
+	table.insert(connections, humanoid.MoveToFinished:Connect(function(reached: boolean)
+		-- Ignore MoveToFinished raised by movement inside onCustomAction.
+		if finished or traversing then
 			return
 		end
 		if not reached then
 			finish(false)
 			return
+		end
+		local reachedWaypoint = waypoints[currentIndex]
+		if reachedWaypoint.Action == Enum.PathWaypointAction.Custom then
+			cancelTimeout()
+			if onCustomAction == nil then
+				finish(false)
+				return
+			end
+			traversing = true
+			local ok, traversed = pcall(onCustomAction, reachedWaypoint)
+			traversing = false
+			if not ok or not traversed then
+				finish(false)
+				return
+			end
+			-- The path may have been cancelled or blocked while the custom action yielded.
+			if finished then
+				return
+			end
 		end
 		currentIndex += 1
 		if currentIndex > #waypoints then
@@ -183,10 +191,9 @@ local function followPath(
 			return
 		end
 		stepToCurrentWaypoint()
-	end)
+	end))
 
 	stepToCurrentWaypoint()
-
 	return function()
 		finish(false)
 	end

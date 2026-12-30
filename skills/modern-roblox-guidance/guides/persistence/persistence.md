@@ -45,6 +45,7 @@ tags:
 - **MANDATORY:** Always wrap every `DataStoreService` and `MemoryStoreService` call in `pcall` with bounded exponential backoff retries — network calls fail intermittently in production.
 - **MANDATORY:** Never save data if initial load failed (`loadSucceeded == false`); saving default starter data over a failed load permanently wipes a player's progress.
 - **DO:** Budget for the experience-level limits, in requests per minute for standard data stores: read `300 + CCU × 40`, write `300 + CCU × 20`, list `300 + CCU × 2`, remove `300 + CCU × 40`. `UpdateAsync` consumes both read and write budgets, and game servers share them with Open Cloud. Latest-version storage is capped at `500 MB + 1 MB × lifetime users` ([limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits)).
+- **DO:** Size MemoryStore usage to its game-wide memory quota of `64 KB + 1.2 KB × users`; give entries a TTL so they are evicted.
 - **DO:** Use `UpdateAsync` return signature `return newData, userIds, metadata` so Roblox tags every key with the player's `UserId` for GDPR compliance.
 - **DO NOT:** Save on every coin pickup or stat tick — batch changes in server memory and save on an interval (e.g., 3–5 minutes), on `PlayerRemoving`, on critical transactions (purchases/trades), and in `BindToClose`.
 
@@ -165,7 +166,7 @@ return {
 
 - **Saving default profile after `GetAsync` fails:** If Roblox DataStores have a brief outage, kicking the player or entering read-only mode prevents wiping years of progress.
 - **Calling `SetAsync` inside `PlayerRemoving` without session locking:** When a player server-hops fast, the old server's `SetAsync` can finish *after* the new server loads, causing item duplication (duping) or rollback.
-- **Storing `Vector3`, `CFrame`, `Color3`, or `Instance` directly in DataStores:** DataStores accept UTF-8 JSON-serializable primitives, tables, and Luau `buffer` values (convert `Vector3` to `{ x, y, z }` arrays or pack binary structs into a `buffer`).
+- **Storing `Vector3`, `CFrame`, `Color3`, or `Instance` directly in DataStores:** Stored strings must be valid UTF-8; convert engine datatypes to plain tables first (for example `Vector3` to `{ x, y, z }`).
 
 ## Audit Checklist
 

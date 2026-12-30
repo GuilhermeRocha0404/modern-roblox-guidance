@@ -43,6 +43,7 @@ tags:
 | `BodyAngularVelocity` | `AngularVelocity` | Spinning turbines, rolling balls |
 
 - **MANDATORY:** Every Constraint Mover requires a valid `Attachment0` parented to the target `BasePart` (such as `HumanoidRootPart.RootAttachment` or a dedicated `Attachment`).
+- **MANDATORY:** `AlignPosition` and `AlignOrientation` default to `Mode = TwoAttachment`, which also needs `Attachment1`; set `Mode = OneAttachment` to drive toward `Position` / `CFrame` with only `Attachment0`.
 - **DO:** Use `VelocityConstraintMode = Enum.VelocityConstraintMode.Plane` (or `Line`) on `LinearVelocity` for horizontal dashes so vertical gravity still behaves naturally instead of freezing the player in mid-air.
 - **DO:** Set finite `MaxForce` / `MaxTorque` rather than blindly using `math.huge`, which can fling characters through thin walls on collision.
 - **DO:** Clean up temporary dash/mover constraints cleanly via `:Destroy()` and cancel pending `task.delay` cleanup threads if a new dash interrupts the previous one.
@@ -108,6 +109,6 @@ return {
 ## Audit Checklist
 
 - [ ] Zero `BodyVelocity`, `BodyPosition`, `BodyGyro`, `BodyForce`, or `BodyThrust` instances anywhere.
-- [ ] Every mover references a valid `Attachment0` and sets explicit `RelativeTo` and `Mode`.
+- [ ] Every mover references a valid `Attachment0`; `AlignPosition` / `AlignOrientation` set `Mode` (plus `Attachment1` in `TwoAttachment`), and `LinearVelocity` / `VectorForce` / `AngularVelocity` set `RelativeTo`.
 - [ ] `MaxForce` / `MaxTorque` is bounded proportionally to `AssemblyMass`.
 - [ ] Temporary constraints and attachments are destroyed on completion or interruption.

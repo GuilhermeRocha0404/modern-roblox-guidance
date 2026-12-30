@@ -37,7 +37,7 @@ tags:
 
 | Need | Modern Pattern (`DO`) | Legacy / Removed (`DO NOT`) |
 | :--- | :--- | :--- |
-| Full-screen / notch-safe HUD | `ScreenGui.ScreenInsets` (`CoreUISafeInsets`, `DeviceSafeInsets`, `None`) | Hardcoding `IgnoreGuiInset = true` with magic 36px top offsets |
+| Full-screen / notch-safe HUD | `ScreenGui.ScreenInsets` (`CoreUISafeInsets`, `DeviceSafeInsets`, `TopbarSafeInsets`, `None`) | Hardcoding `IgnoreGuiInset = true` with magic 36px top offsets |
 | Responsive flex rows/columns | `UIListLayout` + child `UIFlexItem` (`FlexMode = Fill / Grow / Shrink`) | Recomputing `UDim2` pixel widths in Lua on every viewport resize |
 | Draggable sliders, windows, dials | `UIDragDetector` (`DragStyle`, `BoundingUI`, `DragContinue`) | Manual `MouseButton1Down` + `UserInputService.InputChanged` math |
 | In-experience chat & bubbles | `TextChatService` (`TextChannel`, `TextSource`, client-only `DisplayBubble`) | `LegacyChatService` & `DefaultChatSystemChatEvents` (removed!), `Chat:Chat()` (legacy/deprecated) |
@@ -47,7 +47,7 @@ tags:
 - **MANDATORY:** Set `ScreenGui.ResetOnSpawn = false` for persistent HUDs, menus, and shops so UI state and connections are not destroyed on every character respawn.
 - **DO:** Use `UIDragDetector` for interactive UI controls (volume sliders, movable panels) — it handles mouse, touch, and gamepad automatically.
 - **DO:** Use `UIAspectRatioConstraint`, `UISizeConstraint`, and `UIFlexItem` so layouts adapt cleanly across 16:9 desktop, ultrawide, and notched phones.
-- **DO NOT:** Nest `CanvasGroup` instances or wrap an entire 4K HUD in one `CanvasGroup`; each `CanvasGroup` allocates an offscreen render texture that blurs or drops rendering under memory pressure.
+- **DO NOT:** Nest `CanvasGroup` instances or wrap an entire 4K HUD in one `CanvasGroup`; each `CanvasGroup` allocates an offscreen render texture that blurs or drops rendering under memory pressure. Its descendants are only flattened when the ancestor `ScreenGui` (or other `LayerCollector`) uses `ZIndexBehavior = Sibling`.
 
 ## Core Implementation
 

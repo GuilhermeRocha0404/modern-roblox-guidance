@@ -42,6 +42,7 @@ tags:
 - **MANDATORY:** Every `:Connect()` to a long-lived service (`RunService`, `Players`, `UserInputService`, `CollectionService`) created for a short-lived object (character, UI panel, tool, streamed model) MUST be disconnected when that object ends.
 - **MANDATORY:** Remove `Player` keys from every server table inside `Players.PlayerRemoving` — keeping a strong reference to a departed `Player` pins its `PlayerGui`, `Backpack`, and `Character` references in memory.
 - **DO:** Call `instance:Destroy()` instead of `instance.Parent = nil` when permanently disposing of an Instance; setting `.Parent = nil` does NOT fire `Destroying` or disconnect internal connections.
+- **DO:** Know `Workspace.PlayerCharacterDestroyBehavior` (set in Studio): when enabled, the engine calls `Destroy()` on a replaced character and on the `Player` object when the player leaves. Your own tables keyed by `Player` still need clearing.
 - **DO NOT:** Rely on `weak` tables (`__mode = "k"`) as a substitute for explicit cleanup on `RBXScriptConnection` closures — closures capturing the key keep it strongly reachable.
 
 ## Core Implementation
