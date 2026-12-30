@@ -4,12 +4,13 @@ description: Implement idempotent, crash-safe Robux Developer Product monetizati
 category: persistence
 kind: use-case
 maturity: live
-last-verified: 2026-12-15
+last-verified: 2026-12-30
 roblox-apis:
   - MarketplaceService
   - MarketplaceService.BindReceiptHandler
   - MarketplaceService.ProcessReceipt
   - MarketplaceService.UserOwnsGamePassAsync
+  - MarketplaceService.GetPassOwnershipAsync
   - MarketplaceService.PromptGamePassPurchaseFinished
   - DataStoreService.GetDataStore
   - Players.GetPlayerByUserId
@@ -40,12 +41,30 @@ tags:
 | Granting Developer Products | `MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, handler, filter?)` returning `Enum.ReceiptDecision` (or legacy single `ProcessReceipt` fallback) | Granting products inside `PromptProductPurchaseFinished` (not a fulfillment signal!) |
 | Confirming delivery | Save reward + `receiptInfo.PurchaseId` atomically **before** returning `Enum.ReceiptDecision.Processed` | Returning `Processed` / `PurchaseGranted` before durable save succeeds (crash loses paid item!) |
 | Transient failure / player offline | Return `Enum.ReceiptDecision.NotProcessedYet` so Roblox redelivers on next purchase or rejoin | Returning `nil` or throwing an uncaught error |
-| Game Pass checks | `pcall` around `MarketplaceService:UserOwnsGamePassAsync(userId, passId)` + cache + `PromptGamePassPurchaseFinished` | Unprotected `UserOwnsGamePassAsync` calls in hot loops |
+| Game Pass checks | `pcall` around `UserOwnsGamePassAsync(userId, passId)` every time access matters; apply benefits at runtime | Saving or session-caching an "owns pass" flag, or granting permanent rewards from it |
 
 - **MANDATORY:** Prefer `MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, handler, productIdFilter?)` for new systems (bound handlers take precedence over legacy `ProcessReceipt`, allowing modular incremental adoption). If maintaining legacy `MarketplaceService.ProcessReceipt`, assign it **exactly once** in a single central server script — multiple assignments silently overwrite earlier handlers.
 - **MANDATORY:** Persist `receiptInfo.PurchaseId` atomically together with the granted reward (via `DataStore:UpdateAsync` or `ProfileStore` + `OnAfterSave`/`LastSavedData` confirmation) **before** returning `Enum.ReceiptDecision.Processed` (or `Enum.ProductPurchaseDecision.PurchaseGranted` in legacy `ProcessReceipt`).
 - **MANDATORY:** Make every product handler **idempotent**: if `PurchaseId` is already recorded as granted, do NOT grant the reward a second time — immediately return `Enum.ReceiptDecision.Processed`.
 - **DO NOT:** Grant Developer Products inside `PromptProductPurchaseFinished` — it is a UI prompt signal, not a fulfillment guarantee, and bypasses Roblox's receipt retry pipeline.
+
+## Receipt Delivery Rules
+
+- **No callback, no receipt:** without a `ProcessReceipt` callback, receipts are auto-acknowledged and cannot be recovered. Have a handler in place for every product before you sell it.
+- **Purchases from outside the game:** `Listed` products can be bought on Roblox pages and reach your handler when the buyer joins. Do not require a prior in-game prompt, and return `NotProcessedYet` until the player's data is ready.
+- **Duplicates happen:** the same receipt can be processed by two servers at once (the player rejoins before the first handler returns), and a granted result can fail to be recorded and be delivered again. The atomic `PurchaseId` check covers both.
+- **One handler per product:** `BindReceiptHandler` errors if the same product ID, or a second catch-all, is already registered for that receipt type.
+- **Cross-game sales:** Roblox announced that selling developer products across games is disabled starting May 30, 2026.
+
+## Game Passes and Free Trials
+
+Passes can offer a free trial that lasts one game session (available to players since December 2, 2026, off by default).
+
+- During a trial, `UserOwnsGamePassAsync` returns `true`, and `PromptGamePassPurchaseFinished` fires with a successful purchase when the trial starts. No event fires when it ends.
+- **DO NOT:** Save pass ownership or pass benefits. Apply them at runtime from a live check, since ownership can end (a trial ending, or a refund for a buyer). Sell things players keep and consume, such as currency, as Developer Products.
+- **DO:** Check `UserOwnsGamePassAsync` on join, on spawn and at use (Roblox caches the result), and deny access if the call fails.
+- **MANDATORY:** If a pass still grants something permanent (one-time bonus, saved data), first call `MarketplaceService:GetPassOwnershipAsync(player, passId)` in a `pcall` and require `.Owned`. `.Active` is also `true` during a trial.
+- Listen to `PromptGamePassPurchaseFinished` in a server script; its client-side values must not drive game logic.
 
 ## Core Implementation
 
@@ -180,3 +199,9 @@ return {}
 - [ ] Duplicate calls for the same `PurchaseId` never double-grant rewards, and `UpdateAsync` callbacks reset closure variables on every retry.
 - [ ] Missing player, missing handler, or DataStore errors return `Enum.ReceiptDecision.NotProcessedYet`.
 - [ ] Zero Developer Product grants happen in `PromptProductPurchaseFinished`.
+- [ ] Every product on sale has a handler, including `Listed` ones bought outside the game.
+- [ ] Permanent pass rewards require `GetPassOwnershipAsync(...).Owned`; pass ownership is never saved.
+
+## Sources
+
+- Roblox Creator Docs: `MarketplaceService` (`ProcessReceipt`, `BindReceiptHandler`), [Developer Products](https://create.roblox.com/docs/production/monetization/developer-products), [Passes](https://create.roblox.com/docs/production/monetization/passes).
