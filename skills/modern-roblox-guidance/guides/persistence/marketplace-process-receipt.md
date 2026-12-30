@@ -50,8 +50,8 @@ tags:
 
 ## Receipt Delivery Rules
 
-- **No callback, no receipt:** without a `ProcessReceipt` callback, receipts are auto-acknowledged and cannot be recovered. Have a handler in place for every product before you sell it.
-- **Purchases from outside the game:** `Listed` products can be bought on Roblox pages and reach your handler when the buyer joins. Do not require a prior in-game prompt, and return `NotProcessedYet` until the player's data is ready.
+- **No callback, no receipt:** without a `ProcessReceipt` callback, receipts are auto-acknowledged and cannot be recovered. The callback must handle every product you have for sale.
+- **Purchases from outside the game:** `Listed` products can be bought on Roblox pages and reach your handler when the buyer joins. *Recommendation:* do not require a prior in-game prompt, and return `NotProcessedYet` until the player's data is ready.
 - **Duplicates happen:** the same receipt can be processed by two servers at once (the player rejoins before the first handler returns), and a granted result can fail to be recorded and be delivered again. The atomic `PurchaseId` check covers both.
 - **One handler per product:** `BindReceiptHandler` errors if the same product ID, or a second catch-all, is already registered for that receipt type.
 - **Cross-game sales:** Roblox announced that selling developer products across games is disabled starting May 30, 2026.
