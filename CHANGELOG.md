@@ -4,6 +4,26 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-30
+
+### Fixed
+- **Persistence (`persistence`):** The save example no longer lets a purchase succeed without enough coins, keeps fields it does not know, and refuses malformed or newer-schema records. Saves are ordered per key. Corrected `IncrementAsync` options, serialization failures, and versioning rules.
+- **Purchases (`marketplace-process-receipt`):** Receipts and currency now live in the player's own data key, transient save failures are retried, and the balance is refreshed when a successful write loses its response. Pass ownership is no longer cached, and permanent pass rewards require `GetPassOwnershipAsync`.
+- **Engine (`engine-core`, `memory-and-connection-cleanup`, `streaming-enabled-models`):** Corrected `RunService` phases, Deferred signal behavior, departed-player cleanup, and streaming guarantees; the cleanup `Scope` is now error-safe.
+- **ProfileStore (`profilestore-session-locking`):** Corrected session start (`Cancel` disables the start timeout) and cleanup when `EndSession` is missed.
+- **Networking (`blink-and-bytenet`, `server-authority`):** Repaired the Blink and ByteNet examples, limited the byte budget to ByteNetMax, pinned the authors' Wally packages, and corrected `Tool` support and `GetCameraState` scope.
+- **Luau (`luau`, `parallel-luau-actors`):** Corrected iteration, clock, protected call, and `SharedTable` guidance.
+- **Other guides:** Corrected audio and PBR claims, and moved collision groups to `WorldRoot`.
+
+### Added
+- Pass free trials, receipt delivery rules, right-to-be-forgotten, data store limits, and Jecs `DontFragment` and wildcard limits.
+- `validate:drift` reports cited APIs that creator-docs marks as deprecated.
+- `AGENTS.md` with the guide audit workflow.
+
+### Changed
+- Statements without an official source were removed or marked as *Recommendation*.
+- **Audit status:** `engine-core`, `memory-and-connection-cleanup`, `streaming-enabled-models`, `persistence`, and `marketplace-process-receipt` completed the full source audit with an independent review. The other 24 guides are still pending it. Examples are not tested in Roblox Studio.
+
 ## [1.1.2] - 2026-12-29
 
 ### Fixed
