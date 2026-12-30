@@ -26,7 +26,7 @@ tags:
 
 - **Status:** `live` community ecosystem tools (`1Axen/blink`, `ffrostfall/ByteNet`, `Elitriare/ByteNet-Max`).
 - **When to Use vs. Skip:**
-  - **DO use Blink or ByteNet/ByteNetMax** when your game sends frequent structured packets (combat snapshots, inventory diffs, replication streams) and you want automatic binary `buffer` serialization, strict schema validation, and minimal bandwidth.
+  - **DO use Blink or ByteNet/ByteNetMax** when your game sends frequent structured packets (combat snapshots, inventory diffs, replication streams) and you want automatic binary `buffer` serialization from a declared schema and minimal bandwidth. Only Blink lets the schema declare value bounds.
   - **DO NOT add a networking framework** for tiny experiences with only 2–3 infrequent `RemoteEvent`s — native `RemoteEvent` + manual validation (`networking-security`) is simpler.
 
 ## Choosing Between Blink and ByteNet / ByteNetMax
@@ -39,7 +39,7 @@ tags:
 | Request / Response | Events + Functions in IDL | Packets (ByteNet) + Queries (`ByteNetMax`) |
 | Tooling requirement | Blink CLI (via Rokit/Pesde) or Studio plugin | Wally; ByteNetMax is also on the Creator Store, ByteNet as a release `.rbxm` |
 
-- **MANDATORY:** Even when Blink or ByteNet validates packet *types and numeric ranges*, the server MUST still validate **gameplay authorization and rate limits** (cooldowns, distance, ownership, alive state, currency balance) — Blink does not include native event `Rate`/`Burst` directives.
+- **MANDATORY:** Even when the schema fixes packet *types* (and, in Blink, declared *ranges*), the server MUST still validate **gameplay authorization and rate limits** (cooldowns, distance, ownership, alive state, currency balance) — Blink does not include native event `Rate`/`Burst` directives.
 - **MANDATORY (ByteNet / ByteNetMax):** Require the shared namespace `ModuleScript` on **both** the server (at startup, before players interact) and the client — failing to initialize namespaces in sync on both sides causes invalid packet ID errors.
 - **DO:** Never hand-edit generated files (Blink heads them with `This file is not meant to be edited`) — edit the `.blink` schema and recompile.
 - **DO:** Prefer `SingleAsync` / `ManyAsync` in Blink. A yield or error in a `SingleSync` / `ManySync` listener can cause undefined, game-breaking behaviour; use sync only when performance is critical.
@@ -75,8 +75,11 @@ event UseAbility {
 
 Using the generated modules: in Blink the `Player` is the **first** argument on the server, the opposite of ByteNet.
 
-```luau skip
+```luau
+--!strict
+
 -- Server
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.net.Server)
 
 Net.UseAbility.On(function(Player, Value)
@@ -123,7 +126,7 @@ return CombatNet
 
 Sending and listening (same shape in ByteNet and ByteNetMax): on the server the `Player` is the **second** argument.
 
-```luau skip
+```luau
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -132,7 +135,7 @@ local CombatNet = require(ReplicatedStorage.Shared.CombatNet)
 -- Server
 CombatNet.packets.useAbility.listen(function(data, player)
 	-- Validate ownership, cooldown and range here, then reply to the sender.
-	CombatNet.packets.useAbility.sendTo(data, player)
+	CombatNet.packets.useAbility.sendTo(data, player :: Player) -- typed `Player?`, always set on the server
 end)
 
 -- Client (LocalScript): CombatNet.packets.useAbility.send({ abilityId = 1, aimDirection = direction })
@@ -140,7 +143,8 @@ end)
 
 ## Common AI Anti-Patterns
 
-- **Assuming Blink/ByteNet replaces server game-rule checks:** Schema validation stops malformed types, NOT a player firing `useAbility` 100 times per second or through a wall.
+- **Assuming Blink/ByteNet replaces server game-rule checks:** A schema does NOT stop a player firing `useAbility` 100 times per second or through a wall.
+- **Trusting ByteNet / ByteNetMax values as bounded:** their schemas set no maximum for strings, arrays or numbers, so check sizes and ranges on the server. `inst` accepts any class and can arrive `nil`; `unknown` is not checked at all.
 - **Hand-editing Blink's generated `.luau` files:** Next compile overwrites manual edits; keep business logic in separate server/client modules that require the generated net module.
 - **Using `float64` / full strings for IDs sent every tick:** Map string item/ability names to `u8` or `u16` enum/registry IDs for compact packets.
 

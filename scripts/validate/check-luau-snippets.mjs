@@ -119,6 +119,29 @@ function ProfileStore.New<T>(storeName: string, template: T): ProfileStoreInstan
 	return (nil :: any) :: ProfileStoreInstance<T>
 end
 return ProfileStore
+`,
+  // Project modules that usage examples require. Signatures mirror the libraries' own types.
+  "stubs/CombatNet.luau": `--!strict
+export type Packet<T> = {
+	send: (data: T) -> (),
+	sendTo: (data: T, player: Player) -> (),
+	sendToAll: (data: T) -> (),
+	listen: (callback: (data: T, player: Player?) -> ()) -> () -> (),
+}
+
+return (nil :: any) :: {
+	packets: {
+		useAbility: Packet<{ abilityId: number, aimDirection: Vector3 }>,
+		aimPreview: Packet<{ direction: Vector3 }>,
+	},
+}
+`,
+  "stubs/BlinkServer.luau": `--!strict
+return (nil :: any) :: {
+	UseAbility: {
+		On: (listener: (player: Player, value: { AbilityId: number, AimDirection: Vector3 }) -> ()) -> () -> (),
+	},
+}
 `
 };
 
@@ -251,6 +274,18 @@ async function main() {
                       }
                     ]
                   : []
+              }
+            ]
+          },
+          {
+            name: "Shared",
+            className: "Folder",
+            children: [
+              { name: "CombatNet", className: "ModuleScript", filePaths: [".cache/luau-check/stubs/CombatNet.luau"] },
+              {
+                name: "net",
+                className: "Folder",
+                children: [{ name: "Server", className: "ModuleScript", filePaths: [".cache/luau-check/stubs/BlinkServer.luau"] }]
               }
             ]
           },
