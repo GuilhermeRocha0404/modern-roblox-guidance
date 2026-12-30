@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 // Report-only: lists guides whose referenced official Roblox reference pages (Roblox/creator-docs)
 // changed after the guide's `last-verified` date. Does not fail CI; it tells you where to re-verify.
+// Also lists cited APIs that creator-docs marks as deprecated, which API-Dump.json does not always flag.
 //
 // Usage: node scripts/validate/check-doc-drift.mjs [--since=YYYY-MM-DD] [--diff] [--json]
 // --diff also fetches each commit patch and prints only the hunks that mention members the guide cites.
+// Needs `npm run fetch:roblox` once (API-Dump.json is used to recognize class names).
 // Auth: uses GITHUB_TOKEN, else `gh auth token`, else unauthenticated (60 req/h; ~80 requests needed).
 
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadAllGuides } from "../../skills/modern-roblox-guidance/scripts/cli.mjs";
+import { isLegacyLineOrCell } from "./audit-apis.mjs";
 
 const REPO = "Roblox/creator-docs";
 const REF_ROOT = "content/en-us/reference/engine";
 const KINDS = ["classes", "datatypes", "libraries", "globals", "enums"];
+const DUMP_URL = new URL("../../.cache/roblox/API-Dump.json", import.meta.url);
 
 function getToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
@@ -107,12 +112,166 @@ async function relevantHunks(sha, file, members) {
   return out;
 }
 
+// Reads a reference page and returns its deprecation notices: page-level and per member/enum item.
+export function parseDeprecations(yaml) {
+  const page = { message: null, members: new Map(), inherits: [] };
+  const lines = yaml.replace(/\r/g, "").split("\n");
+  let member = null;
+  let listKey = null;
+  const mark = (message) => {
+    if (member) page.members.set(member, page.members.get(member) || message);
+    else page.message = page.message || message;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const top = line.match(/^([a-z_]+):/);
+    if (top) {
+      member = null;
+      listKey = top[1];
+    }
+    const name = line.match(/^  - name: (.+)$/);
+    if (name) member = name[1].trim().split(/[.:]/).pop();
+    const nested = line.match(/^    ([a-z_]+):/);
+    if (nested) listKey = nested[1];
+
+    const item = line.match(/^(?:  |      )- (\S+)$/);
+    if (item && listKey === "tags" && item[1] === "Deprecated") mark("tagged Deprecated");
+    if (item && listKey === "inherits") page.inherits.push(item[1]);
+
+    const dep = line.match(/^( {0}| {4})deprecation_message: *(.*)$/);
+    if (!dep) continue;
+    let message = dep[2].trim();
+    if (/^[|>][-+]?$/.test(message)) {
+      const block = [];
+      while (i + 1 < lines.length && (lines[i + 1] === "" || lines[i + 1].startsWith(`${dep[1]}  `))) block.push(lines[++i].trim());
+      message = block.join(" ").trim();
+    }
+    if (!message || message === "''" || message === '""') continue;
+    // A written message is more useful than the bare tag found earlier.
+    if (member) page.members.set(member, message);
+    else page.message = message;
+  }
+  return page;
+}
+
+// APIs a guide recommends: frontmatter, inline code outside "legacy/avoid" lines, and GetService calls in modern snippets.
+export function recommendedApis(guide, classNames, enumItemNames = new Set()) {
+  const out = new Set(guide.robloxApis);
+  let inFence = false;
+  let modern = false;
+  let legacyColumns = null; // set while inside a Markdown table
+  for (const line of guide.body.split(/\r?\n/)) {
+    const fence = line.trim().match(/^```(.*)$/);
+    if (fence) {
+      inFence = !inFence;
+      const info = fence[1].trim().toLowerCase();
+      modern = inFence && info.startsWith("luau") && !/legacy|bad|skip/.test(info);
+      continue;
+    }
+    if (inFence) {
+      if (modern) for (const m of line.matchAll(/GetService\(\s*"(\w+)"/g)) out.add(m[1]);
+      continue;
+    }
+    if (!line.trim().startsWith("|")) legacyColumns = null;
+    else if (!legacyColumns) {
+      const header = line.trim().split("|").slice(1, -1);
+      legacyColumns = new Set(header.flatMap((cell, i) => (/legacy|deprecated|avoid|do not|don't|never/i.test(cell) ? [i] : [])));
+    }
+    // "Zero `X` anywhere" and "replacing `X`" name what to remove; isLegacyLineOrCell does not cover them.
+    if (/\b(zero|replacing)\b/i.test(line)) continue;
+    for (const code of line.matchAll(/`([^`]+)`/g)) {
+      if (isLegacyLineOrCell(line, code.index)) continue;
+      if (legacyColumns?.has(line.trim().slice(0, code.index).split("|").length - 2)) continue;
+      for (const m of code[1].matchAll(/\bEnum\.\w+(?:\.\w+)?/g)) out.add(m[0]);
+      for (const m of code[1].matchAll(/(?<![.\w])([A-Z]\w+)(?:[.:](\w+))?/g)) {
+        // A bare name that is also an enum item (`Plane`) is read as the enum item, not the class.
+        if (!m[2] && enumItemNames.has(m[1])) continue;
+        if (classNames.has(m[1])) out.add(m[2] ? `${m[1]}.${m[2]}` : m[1]);
+      }
+    }
+  }
+  return [...out];
+}
+
+const pageCache = new Map();
+const unreadable = new Set();
+
+// raw.githubusercontent.com does not count against the GitHub API rate limit.
+function referencePage(kinds, name) {
+  const key = `${kinds.join()}/${name}`;
+  if (!pageCache.has(key)) {
+    pageCache.set(key, (async () => {
+      for (const kind of kinds) {
+        const url = `https://raw.githubusercontent.com/${REPO}/main/${REF_ROOT}/${kind}/${name}.yaml`;
+        const res = await fetch(url).catch(() => null);
+        if (res?.status === 404) continue;
+        if (!res?.ok) {
+          unreadable.add(name);
+          return null;
+        }
+        return parseDeprecations(await res.text());
+      }
+      return null;
+    })());
+  }
+  return pageCache.get(key);
+}
+
+export async function deprecationFor(api) {
+  const { name, kinds } = apiToPageName(api);
+  const parts = api.split(".");
+  const member = parts[0] === "Enum" ? parts[2] : parts[1];
+  const page = await referencePage(kinds, name);
+  if (!page) return null;
+  if (page.message) return { api: parts[0] === "Enum" ? `Enum.${name}` : name, message: page.message };
+  if (!member) return null;
+  // The member may be declared on a superclass page.
+  const queue = [page];
+  while (queue.length) {
+    const current = queue.shift();
+    if (current.members.has(member)) return { api, message: current.members.get(member) };
+    for (const parent of current.inherits) {
+      const next = await referencePage(["classes"], parent);
+      if (next) queue.push(next);
+    }
+  }
+  return null;
+}
+
+async function findDeprecations(guides) {
+  if (!fs.existsSync(DUMP_URL)) throw new Error("missing .cache/roblox/API-Dump.json; run 'npm run fetch:roblox' first");
+  const dump = JSON.parse(fs.readFileSync(DUMP_URL, "utf8"));
+  const classNames = new Set(dump.Classes.map((c) => c.Name));
+  const enumItemNames = new Set(dump.Enums.flatMap((e) => e.Items.map((item) => item.Name)));
+  const out = new Map();
+  for (const g of guides) {
+    const found = new Map();
+    for (const hit of await Promise.all(recommendedApis(g, classNames, enumItemNames).map(deprecationFor))) {
+      if (hit) found.set(hit.api, hit.message);
+    }
+    if (found.size) out.set(g.id, [...found].map(([api, message]) => ({ api, message })));
+  }
+  return out;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const sinceArg = args.find((a) => a.startsWith("--since="))?.slice(8);
   const asJson = args.includes("--json");
   const withDiff = args.includes("--diff");
-  const guides = loadAllGuides().filter((g) => g.lastVerified);
+  const allGuides = loadAllGuides();
+  const guides = allGuides.filter((g) => g.lastVerified);
+
+  // Runs first so its result is printed even if the drift requests hit the API rate limit.
+  const deprecations = await findDeprecations(allGuides);
+  if (!asJson) {
+    console.log(`Deprecated in creator-docs but cited as current: ${deprecations.size} guide(s)`);
+    for (const [id, hits] of deprecations) {
+      for (const h of hits) console.log(`  - ${id}: ${h.api}: ${h.message.slice(0, 200)}`);
+    }
+    if (unreadable.size) console.log(`  (could not read, NOT checked: ${[...unreadable].join(", ")})`);
+  }
 
   // page -> earliest since among the guides that use it (one request per page)
   const pages = new Map();
@@ -144,7 +303,7 @@ async function main() {
       if (!r) unmapped.push(name);
       else if (r.count > 0 && r.newest >= since) changed.push({ page: name, kind: r.kind, file: r.file, shas: r.shas, commits: r.count, newest: r.newest, subject: r.subject });
     }
-    report.push({ guide: g.id, lastVerified: g.lastVerified, since, changed, unmapped });
+    report.push({ guide: g.id, lastVerified: g.lastVerified, since, changed, unmapped, deprecated: deprecations.get(g.id) ?? [] });
   }
 
   report.sort((a, b) => b.changed.length - a.changed.length);

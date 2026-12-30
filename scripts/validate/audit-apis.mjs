@@ -38,7 +38,7 @@ function getSecurity(sec) {
   return { read: "None", write: "None" };
 }
 
-function isLegacyLineOrCell(line, matchIndex) {
+export function isLegacyLineOrCell(line, matchIndex) {
   if (/\b(legacy|deprecated|avoid|never|replace|instead of|don't use|do not use|do not call|do not set|do not rely|obsolete|removed|banned|anti-pattern|migrated from|formerly|read-only|pluginsecurity|notscriptable)\b/i.test(line)) {
     return true;
   }
@@ -330,4 +330,6 @@ function main() {
   );
 }
 
-main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main();
+}
