@@ -44,7 +44,7 @@ tags:
 - **MANDATORY:** Scripts that call `task.desynchronize()` or `:ConnectParallel()` MUST descend from an `Actor`.
 - **MANDATORY:** Never mutate the DataModel (`BasePart`, `Humanoid`, `GuiObject`, `Instance.new`) during the parallel phase; collect results locally or in a `SharedTable`, call `task.synchronize()`, and apply batched mutations in serial.
 - **DO:** Pool a fixed number of `Actor` workers (e.g., 4–8) rather than creating one `Actor` per enemy or projectile — each `Actor` owns an isolated Luau VM with memory overhead.
-- **DO NOT:** Share functions, Instances, Luau `buffer`s, or arbitrary metatables inside `SharedTable` (only primitives, strings, vectors, and nested `SharedTable`s are allowed; `buffer` values throw a runtime error in `SharedTable` — pass buffers via `Actor:SendMessage` or serialize into primitives/strings).
+- **MANDATORY:** `SharedTable` keys must be strings or nonnegative integers below 2^32, and values must be booleans, numbers, vectors, strings, nested `SharedTable`s, or a serializable data type.
 
 ## Core Implementation
 
@@ -96,4 +96,4 @@ end)
 - [ ] Every parallel script verifies `script:GetActor() ~= nil`.
 - [ ] All DataModel mutations happen strictly after `task.synchronize()`.
 - [ ] Worker count is bounded to a small pool (not 1 Actor per entity).
-- [ ] Cross-actor state uses `SharedTable` or `Actor:SendMessage`, with zero unsupported Instance references inside `SharedTable`.
+- [ ] Cross-actor state uses `SharedTable` or `Actor:SendMessage`, storing only documented key and value types in `SharedTable`.

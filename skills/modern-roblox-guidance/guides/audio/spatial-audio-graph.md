@@ -46,8 +46,8 @@ tags:
 
 - **MANDATORY:** Parent `AudioEmitter` to a `BasePart`, `Attachment`, or `Camera` — an `AudioEmitter` parented to a `Folder` has no 3D world position!
 - **MANDATORY:** Either rely on Roblox's automatic default listener (`SoundService.DefaultListenerLocation`) or explicitly set `SoundService.DefaultListenerLocation = Enum.ListenerLocation.None` before creating a manual `AudioListener` → `AudioDeviceOutput` graph (otherwise both listeners run simultaneously and double 3D audio).
-- **DO:** Connect `audioPlayer.Ended:Once(...)` **and** provide an explicit stop/cleanup path (plus timeout/parent teardown) when destroying temporary one-shot `AudioPlayer` / `AudioEmitter` nodes — `AudioPlayer.Ended` does **not** fire if `:Stop()` is called early or the asset fails to load.
-- **DO:** Configure `AudioEmitter.DistanceAttenuationMode` (`Enum.DistanceAttenuationMode.Inverse`, `InverseTapered`, `Linear`, `LinearSquared`, or `Custom` with `DistanceAttenuationBounds`) or call `AudioEmitter:SetDistanceAttenuation(curve)` when overriding the default inverse-square roll-off.
+- **DO:** Connect `audioPlayer.Ended:Once(...)` **and** provide an explicit stop/cleanup path (plus timeout/parent teardown) when destroying temporary one-shot `AudioPlayer` / `AudioEmitter` nodes — `AudioPlayer.Ended` does **not** fire if the audio is stopped before playback completes (observe `audioPlayer:GetPropertyChangedSignal("IsPlaying")` for that).
+- **DO:** Configure `AudioEmitter.DistanceAttenuationMode` (`Enum.DistanceAttenuationMode.Inverse`, `InverseTapered`, `Linear`, `LinearSquared`, or `Custom`; default `Custom`). The non-`Custom` modes use `DistanceAttenuationBounds` (min/max distance) and ignore the custom curve; `AudioEmitter:SetDistanceAttenuation(curve)` applies only in `Custom` mode, which uses an inverse rolloff when no curve is set.
 - **DO NOT:** Re-create `AudioListener` every time `workspace.CurrentCamera` changes without cleaning up the previous listener.
 
 ## Core Implementation
@@ -120,7 +120,7 @@ local function playSpatialOneShot(targetPart: BasePart, assetId: string, volume:
 		emitter:Destroy()
 	end
 
-	-- Ended does NOT fire on manual :Stop() or failed loads; callers interrupting early call stopAndCleanup().
+	-- Ended does NOT fire on manual :Stop(); callers interrupting early call stopAndCleanup().
 	player.Ended:Once(stopAndCleanup)
 	targetPart.Destroying:Once(stopAndCleanup)
 
@@ -137,12 +137,12 @@ return {
 ## Common AI Anti-Patterns
 
 - **Assigning `audioPlayer.Looped = true` instead of `audioPlayer.Looping = true`:** On `AudioPlayer`, `.Looped` is an `RBXScriptSignal` event (not a boolean!); the boolean property is `.Looping`.
-- **Assigning `audioPlayer.AssetId = "..."` or `audioPlayer.SoundId = "..."`:** `AudioPlayer.AssetId` is read-only and `SoundId` is legacy `Sound` only; set `audioPlayer.Asset = "rbxassetid://..."` (or `AudioContent`).
-- **Parenting `AudioEmitter` to `ReplicatedStorage` or `Folder`:** Without a `BasePart`/`Attachment` ancestor, spatialization does not work.
+- **Assigning `audioPlayer.AssetId = "..."` or `audioPlayer.SoundId = "..."`:** `AudioPlayer.AssetId` is deprecated and `SoundId` is legacy `Sound` only; set `audioPlayer.Asset = "rbxassetid://..."` (or `AudioContent`).
+- **Parenting `AudioEmitter` to `ReplicatedStorage` or `Folder`:** With the default `PositionType` (`Parent`), the emitter is silent unless its direct parent is an `Attachment`, `Camera`, or `PVInstance`.
 
 ## Audit Checklist
 
-- [ ] Uses `AudioPlayer.Asset` (or `AudioContent`) and `AudioPlayer.Looping` (not `SoundId`, read-only `AssetId`, or `Looped = true`).
-- [ ] `AudioEmitter` is parented to a 3D `BasePart` or `Attachment`.
+- [ ] Uses `AudioPlayer.Asset` (or `AudioContent`) and `AudioPlayer.Looping` (not `SoundId`, deprecated `AssetId`, or `Looped = true`).
+- [ ] `AudioEmitter` is parented directly to an `Attachment`, `Camera`, or `PVInstance` (e.g. a `BasePart`).
 - [ ] Client maintains a single `AudioListener` → `AudioDeviceOutput` path (`SoundService.DefaultListenerLocation = Enum.ListenerLocation.None` whenever using a manual listener).
 - [ ] Temporary SFX nodes clean up on `player.Ended:Once(...)` AND on early stop/teardown (since `Ended` does not fire on `:Stop()`).

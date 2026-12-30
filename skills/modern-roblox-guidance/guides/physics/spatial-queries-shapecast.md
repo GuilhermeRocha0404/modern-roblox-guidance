@@ -46,7 +46,7 @@ tags:
 | Oriented box overlap | `workspace:GetPartBoundsInBox(cframe, size, overlapParams)` | Axis-aligned `Region3` (cannot rotate!) |
 
 - **MANDATORY:** Reuse `RaycastParams` and `OverlapParams` objects when firing frequent queries (update `.FilterDescendantsInstances` only when needed) instead of allocating new params inside inner loops.
-- **MANDATORY:** Remember that `direction` in `Raycast` / `Spherecast` / `Blockcast` is a **displacement vector whose length is the max distance** (e.g., `unitDir * 120`), NOT a unit vector with a separate distance argument.
+- **MANDATORY:** Remember that `direction` in `Raycast` / `Spherecast` / `Blockcast` is a **displacement vector whose length is the max distance** (e.g., `unitDir * 120`), NOT a unit vector with a separate distance argument. Engine limits: `Raycast` direction up to 15,000 studs; `Blockcast`, `Spherecast`, and `Shapecast` up to 1024 studs; `Spherecast` radius up to 256; `Blockcast` size up to 512.
 - **DO:** Set `params.RespectCanCollide = true` (or specify `params.CollisionGroup`) to ignore decorative triggers and non-collidable VFX parts cleanly.
 - **DO:** Cap `overlapParams.MaxParts` on large AoE queries to prevent worst-case frame spikes in dense scenes.
 - **DO NOT:** Rely on `BasePart.Touched` for authoritative melee/projectile hitboxes — `Touched` depends on physics contact stepping, misses fast objects, and fires inconsistently on anchored parts.

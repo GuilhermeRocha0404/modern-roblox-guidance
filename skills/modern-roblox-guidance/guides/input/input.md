@@ -107,7 +107,7 @@ return {
 
 ## Common AI Anti-Patterns
 
-- **Building keyboard-only controls:** Hardcoding `Enum.KeyCode.E` or `Enum.KeyCode.LeftShift` breaks mobile and console players (over half of Roblox's audience).
+- **Building keyboard-only controls:** Hardcoding `Enum.KeyCode.E` or `Enum.KeyCode.LeftShift` breaks mobile and console players.
 - **Ignoring `gameProcessedEvent` in `UserInputService`:** Pressing `E` or `Space` while typing in chat accidentally fires gameplay abilities.
 - **Trusting `ProximityPrompt.Triggered` blindly on the server:** Always verify player character existence, alive state, and reasonable distance server-side.
 

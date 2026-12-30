@@ -42,7 +42,7 @@ tags:
 
 - **MANDATORY:** Every `AudioPlayer` needs a complete `Wire` path to an `AudioDeviceOutput` (directly for 2D/UI/music, or through `AudioEmitter` → `AudioListener` → `AudioDeviceOutput` for 3D spatial sound) — an unwired `AudioPlayer` plays completely silently!
 - **DO:** Create centralized client-side `AudioFader` buses (`MusicBus`, `SfxBus`, `UiBus` → `MasterBus` → `AudioDeviceOutput`) so player settings sliders adjust volume cleanly in one place.
-- **DO:** Set `SoundService.AcousticSimulationEnabled` when you want realistic room occlusion, diffraction, and reverb with `AudioEmitter` + `AudioListener`.
+- **DO:** Set `SoundService.AcousticSimulationEnabled` when you want realistic room occlusion, diffraction, and reverb with `AudioEmitter` + `AudioListener`; the emitter's and listener's own `AcousticSimulationEnabled` must also be `true`.
 - **DO NOT:** Create duplicate `AudioDeviceOutput` + `AudioListener` pairs for every sound effect — either rely on Roblox's built-in default listener (`SoundService.DefaultListenerLocation`) OR set `SoundService.DefaultListenerLocation = Enum.ListenerLocation.None` before creating **one** manual client `AudioListener` wired to **one** `AudioDeviceOutput` (leaving the default listener enabled while adding a manual one doubles 3D audio!).
 
 ## Core Implementation

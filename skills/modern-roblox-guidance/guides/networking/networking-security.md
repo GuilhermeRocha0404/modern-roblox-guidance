@@ -40,7 +40,7 @@ tags:
 | Type & value checking | Validate `typeof()`, finite numbers (`x == x` and `math.abs(x) ~= math.huge`), integer bounds, ownership, and line-of-sight/distance | Trusting Luau type annotations on `OnServerEvent` (types are erased at runtime!) |
 
 - **MANDATORY:** Treat **every argument** arriving at `OnServerEvent` as `unknown` at runtime — exploiters bypass local scripts and send arbitrary types, `NaN`, `math.huge`, negative quantities, or cyclic/oversized tables.
-- **MANDATORY:** Rate-limit every `OnServerEvent` per `Player` (token bucket or cooldown timestamp) and clear the player's entry on `Players.PlayerRemoving`.
+- **MANDATORY:** Rate-limit every `OnServerEvent` per `Player` (token bucket or cooldown timestamp) and clear the player's entry on `Players.PlayerRemoving`. The engine's own client-to-server throttle (about 500 requests per second per client, shared among all remote events of the same type) is not a substitute.
 - **DO:** Use `UnreliableRemoteEvent` for ephemeral high-frequency data (camera look direction, non-critical VFX) with payloads kept well under the engine's **1000-byte** hard cap (packets > 1000 bytes are silently dropped).
 - **DO NOT:** Ever call `RemoteFunction:InvokeClient()` from the server — an exploiter can override `OnClientInvoke` to yield indefinitely or throw errors.
 

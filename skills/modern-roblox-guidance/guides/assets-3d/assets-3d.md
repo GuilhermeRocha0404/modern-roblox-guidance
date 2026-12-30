@@ -41,18 +41,19 @@ tags:
 
 - **MANDATORY:** Before exporting from Blender, run **Object → Apply → All Transforms (or Rotation & Scale)** (`Ctrl+A`), ensure normals face outward (`Shift+N`), remove loose vertices/zero-area faces, and keep meshes watertight (no zero-thickness planes unless `DoubleSided = true` is explicitly required for foliage/cloth).
 - **MANDATORY:** Split multi-material Blender objects into separate mesh objects before export — each Roblox `MeshPart` supports **only one** texture set / `SurfaceAppearance`.
-- **DO:** Treat **1 Blender meter ≈ 3.57 Roblox studs** (1 stud = 0.28 m) or configure Blender's Scene Unit Scale deliberately (`0.28` meters per unit for 1:1 stud modeling) so character doors, stairs, and props match Roblox avatar proportions (~5.5–6 studs tall).
+- **DO:** Treat **1 Blender meter ≈ 3.57 Roblox studs** (1 stud = 0.28 m) or configure Blender's Scene Unit Scale deliberately (`0.28` meters per unit for 1:1 stud modeling) so character doors, stairs, and props match Roblox avatar proportions.
 - **DO:** Use `CollisionFidelity` deliberately:
   - **`Box`:** Small props, clutter, walls/floors approximated by boxes (cheapest physics).
   - **`Hull`:** Convex props (crates, rocks, pillars, furniture) with no walk-inside cavities.
   - **`Default` / `Tunable` (`CollisionPrecision` 0..1):** Mid-complexity walkable assets where balance between accuracy and physics cost matters.
   - **`PreciseConvexDecomposition`:** Strictly reserved for concave walkable interiors, arches, or doorways that cannot be assembled from simpler invisible box colliders.
 - **DO:** Disable `CanCollide`, `CanTouch`, and `CanQuery` on purely decorative high-detail `MeshPart`s (foliage, trim, cables) and wrap complex interiors with simple invisible `Part` box colliders when performance is critical.
+- **DO:** Account for the import hierarchy: `.fbx` places each `MeshPart` directly under the top-level `Model`, while `.gltf`/`.glb` adds a child `Model` per mesh with one `MeshPart` per primitive ([Importer](https://create.roblox.com/docs/studio/importer)).
 
 ## Blender Pre-Export Checklist
 
 1. **Scale & Origin:** `Ctrl+A` → Apply Scale & Rotation; place object origin at a clean snap point (bottom-center for props, corner/grid for modular walls).
-2. **Scale Target:** Verify height against a 5.5-stud (~1.55 m) Roblox R15 reference rig.
+2. **Scale Target:** Verify height against a Roblox R15 reference rig.
 3. **Topology:** <= 20,000 tris per mesh; outward normals; non-overlapping UVs within `[0, 1]` for PBR baking.
 4. **Materials:** Max 1 PBR material per mesh object; use Principled BSDF (Base Color, Metallic, Roughness, Normal).
 5. **Export:**

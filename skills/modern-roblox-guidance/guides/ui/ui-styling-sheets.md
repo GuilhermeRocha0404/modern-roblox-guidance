@@ -29,7 +29,7 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` across Roblox clients and Studio (Full Release Jan 2026, with `StyleQuery` and Styling Transitions reaching Full Release in May 2026).
+- **Status:** `live` across Roblox clients and Studio (Full Release Jan 2026, with `StyleQuery` reaching Full Release in May 2026 and Styling Transitions on July 27, 2026).
 - **Why It Matters:** Styling UI imperatively in Luau scatters colors, fonts, and corner radii across dozens of scripts. `StyleSheet` gives Roblox an engine-level CSS cascade with token themes and automatic hover/press states.
 
 ## Modern Pattern vs. Legacy

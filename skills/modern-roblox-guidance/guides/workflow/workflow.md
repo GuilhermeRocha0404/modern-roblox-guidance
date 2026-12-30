@@ -51,7 +51,7 @@ tags:
 
 ```toml
 [tools]
-rojo = "rojo-rbx/rojo@7.7.1"
+rojo = "rojo-rbx/rojo@7.8.1"
 wally = "UpliftGames/wally@0.3.2"
 luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"
 selene = "Kampfkarren/selene@0.33.0"

@@ -44,6 +44,7 @@ tags:
 
 - **MANDATORY:** Always wrap every `DataStoreService` and `MemoryStoreService` call in `pcall` with bounded exponential backoff retries — network calls fail intermittently in production.
 - **MANDATORY:** Never save data if initial load failed (`loadSucceeded == false`); saving default starter data over a failed load permanently wipes a player's progress.
+- **DO:** Budget for the experience-level limits, in requests per minute for standard data stores: read `300 + CCU × 40`, write `300 + CCU × 20`, list `300 + CCU × 2`, remove `300 + CCU × 40`. `UpdateAsync` consumes both read and write budgets, and game servers share them with Open Cloud. Latest-version storage is capped at `500 MB + 1 MB × lifetime users` ([limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits)).
 - **DO:** Use `UpdateAsync` return signature `return newData, userIds, metadata` so Roblox tags every key with the player's `UserId` for GDPR compliance.
 - **DO NOT:** Save on every coin pickup or stat tick — batch changes in server memory and save on an interval (e.g., 3–5 minutes), on `PlayerRemoving`, on critical transactions (purchases/trades), and in `BindToClose`.
 

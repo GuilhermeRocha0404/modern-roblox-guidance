@@ -31,6 +31,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` across Roblox client and server.
+- **Also available (beta):** the [Character Controller Library](https://create.roblox.com/docs/characters/character-controller-library) (CCL), a modular framework for character movement and abilities through attributes and Luau scripts. It is opt-in through Studio's Avatar Settings.
 - **When to Use vs. Stick with Default `Humanoid`:**
   - **DO stick with standard `Humanoid`** for typical games where default walking/jumping feels great — it requires zero extra physics wiring and works with all standard accessories/animations out of the box.
   - **DO use `ControllerManager`** when you need true physics momentum, custom friction (ice/mud), moving-platform adhesion, parkour air-control, custom non-humanoid rigs/creatures, or clean integration with physics constraints.
