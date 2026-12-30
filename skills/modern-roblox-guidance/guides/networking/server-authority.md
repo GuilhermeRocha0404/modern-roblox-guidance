@@ -40,7 +40,7 @@ tags:
 | Movement/physics truth | Server simulates all character & world physics; client predicts + rolls back | Client owns character physics (`BasePart:SetNetworkOwner()`), server validates speed/teleport bounds |
 | Shared deterministic step | `RunService:BindToSimulation(fn)` running identically on client and server | Separate ad-hoc client prediction + server verification |
 | Gameplay state across rollbacks | Store mutable simulation state in Instance **Attributes** (`GetAttribute`/`SetAttribute`) | Plain Luau tables or local script upvalues (not tracked by engine rollback!) |
-| Synchronized camera state | `player:GetCameraState()` (`CFrame`, `FieldOfView`, `ViewportSize`) | Legacy camera `InputAction` / `CameraAction` inside `CameraContext` (removed/unsynced in Full Release) |
+| Replicated camera state | `player:GetCameraState()`: `CFrame` is synchronized with input; `FieldOfView` and `ViewportSize` are not | Legacy camera `InputAction` / `CameraAction` inside `CameraContext` (removed/unsynced in Full Release) |
 | Tools & Backpack equip | Built-in Server Authority `Backpack` / `StarterPack` equip flow | Direct client `Tool` reparenting into `Character` |
 | Input transport | Built on **Input Action System** (`PlayerScriptsUseInputActionSystem`) | Legacy `UserInputService` + manual `RemoteEvent` state sync |
 
@@ -58,10 +58,11 @@ Under `Enum.AuthorityMode.Server`, clients cannot hold network ownership of inst
 ## Strict Rules Inside `RunService:BindToSimulation`
 
 - **MANDATORY:** Store all mutable simulation state (cooldowns, boost timers, ammo, custom flags) in **Attributes** on predicted instances — plain Luau tables and local variables are invisible to engine rollback and cause persistent mispredictions.
+- **MANDATORY:** Stay within the attribute replication limits: an attribute replicates only if it is among the first 64 on its instance, its name has at most 50 characters and, for strings, its value has at most 50 characters ([Attribute limits](https://create.roblox.com/docs/projects/server-authority#attribute-limits)).
 - **MANDATORY:** Only read or mutate Engine API members tagged with **Simulation Access** inside `BindToSimulation` callbacks (for example, `BasePart.AssemblyLinearVelocity` and Attributes on predicted instances).
 - **MANDATORY:** Never yield inside a `BindToSimulation` callback — no `task.wait()`, no `WaitForChild()`, no async service calls. Every step must finish synchronously within the tick.
 - **MANDATORY:** Never mutate `GuiObject` / UI trees or trigger one-shot cosmetic VFX inside simulation steps (rollbacks re-run simulation callbacks multiple times per frame). Read state in `PreRender` (`RenderStepped`) to update UI and visuals.
-- **DO:** Use `RunService:GetPredictionStatus(context)` to skip `Enum.PredictionStatus.None` instances and `player:GetCameraState()` for server-authoritative look/aim direction.
+- **DO:** Use `RunService:GetPredictionStatus(context)` to skip `Enum.PredictionStatus.None` instances and `player:GetCameraState()` for server-authoritative look/aim direction. Only its `CFrame` is synchronized with other inputs; `FieldOfView` and `ViewportSize` use standard client-to-server replication and may update at a different cadence.
 - **DO NOT:** Use `math.random()` with unseeded global state inside predicted simulation logic — use deterministic `Random.new(seed)` derived from tick/entity state.
 
 ## Core Implementation
@@ -98,14 +99,14 @@ return {
 ## Common AI Anti-Patterns
 
 - **Storing simulation state in plain Luau tables or upvalues:** Rollback cannot rewind plain Luau memory, causing client/server desync and rubber-banding — store rollback-tracked state in **Attributes**.
-- **Using deprecated `CameraContext.CameraAction` for camera sync:** Removed in the July 2026 Full Release; use `player:GetCameraState()` on client (`LocalPlayer`) or server (`Player`).
+- **Using deprecated `CameraContext.CameraAction` for camera sync:** Removed in the July 2026 Full Release; use `player:GetCameraState()` on client (`LocalPlayer`) or server (`Player`). Source: [Full Release announcement](https://devforum.roblox.com/t/full-release-ship-fair-and-competitive-games-with-server-authority/4727993).
 - **Calling `BasePart:SetNetworkOwner()` under Server Authority:** Clients cannot own physics under `Enum.AuthorityMode.Server`; control local prediction with `RunService:SetPredictionMode()` instead.
 - **Triggering sounds, particles, or UI updates directly inside `BindToSimulation`:** Rollback resimulation will replay the same tick multiple times, causing stuttering audio and duplicated effects — drive visuals from `PreRender` (`RenderStepped`) instead.
 
 ## Audit Checklist
 
 - [ ] `Workspace.AuthorityMode` is set to `Enum.AuthorityMode.Server` (enabling `StreamingEnabled`, `Deferred` signals, `UseFixedSimulation`, `NextGenerationReplication`, and IAS).
-- [ ] All mutable rollback state uses Instance **Attributes** (zero plain Luau table state inside `BindToSimulation`).
+- [ ] All mutable rollback state uses Instance **Attributes** (zero plain Luau table state inside `BindToSimulation`) and stay within the limits (first 64 per instance, names and string values up to 50 characters).
 - [ ] `BindToSimulation` callbacks are 100% synchronous (no yielding), deterministic, check `GetPredictionStatus`, and only touch Simulation-Access members.
 - [ ] Camera reads use `player:GetCameraState()` (no legacy `CameraAction`) and tool equips avoid direct client `Tool` reparenting.
 - [ ] Zero UI or one-shot VFX mutations occur inside simulation rollback callbacks (handled in `PreRender`/`RenderStepped`).
