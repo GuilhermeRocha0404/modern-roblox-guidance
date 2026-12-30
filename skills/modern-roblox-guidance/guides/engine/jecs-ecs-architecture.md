@@ -4,7 +4,7 @@ description: Build high-throughput data-oriented systems using Jecs (World, enti
 category: engine
 kind: ecosystem
 maturity: live
-last-verified: 2026-12-15
+last-verified: 2026-12-30
 roblox-apis:
   - RunService.PostSimulation
 tags:
@@ -23,7 +23,8 @@ tags:
 
 ## Baseline & Support
 
-- **Status:** `live` community ecosystem package (`Ukendio/jecs`, installable via Wally or Pesde).
+- **Status:** `live` community ecosystem package ([`Ukendio/jecs`](https://github.com/Ukendio/jecs)). Written for `1.0.x`.
+- **Install:** `ukendio/jecs` on Wally. Copies on the Pesde registry under other scopes are not published under the author's name.
 - **When to Use vs. Skip:**
   - **DO use Jecs** for simulation-heavy games with hundreds to thousands of homogeneous entities (projectiles, RTS units, swarms, status-effect combat, modular buffs/debuffs, complex entity relationships).
   - **DO NOT force Jecs** onto simple games, UI state, or small prototypes where plain Luau modules + `CollectionService` + Attributes are simpler and faster to ship.
@@ -39,6 +40,7 @@ tags:
 
 - **MANDATORY:** Keep components as plain data (numbers, `Vector3`, `CFrame`, small structs, tags) — put behavior in stateless system functions that run in deterministic phase order (`PreSimulation`, `PostSimulation`, `Heartbeat`).
 - **DO:** Use built-in `jecs.ChildOf` for parent-child ownership (it carries `OnDeleteTarget = Delete` and `Exclusive`, so `world:delete(parent)` cascades to children automatically), and custom `jecs.pair(Relation, Target)` for graphs like `TargetedBy`, `EquippedIn`, or status stacks instead of nesting arrays inside component structs.
+- **DO:** Know that a `jecs.Wildcard` query matches at most one pair per entity, and which one is undefined. To read every target of a relation, call `world:target(entity, relation, index)` with `index` starting at `0` until it returns `nil`. Do not use `world:targets()`: `1.0.15` has it, but it is already removed on `main`.
 - **DO:** Cache query objects (`:cached()`) when iterating the exact same component signature every frame on large worlds.
 - **DO NOT:** Mix OOP methods onto Jecs component values; components hold state, systems hold logic.
 
@@ -47,7 +49,7 @@ tags:
 ```luau
 --!strict
 
--- Requires Ukendio/jecs installed via Wally/Pesde (typed here via jecs module).
+-- Requires the ukendio/jecs Wally package.
 local jecs = require(game:GetService("ReplicatedStorage").Packages.jecs)
 
 local world = jecs.world()
@@ -74,7 +76,7 @@ local function stepMovement(deltaTime: number): ()
 end
 
 local function despawnFrozen(): ()
-	-- Defer structural deletions outside the query loop for non-cascading filters.
+	-- Collect first, then delete after the query loop has finished.
 	local toDelete: { jecs.Entity } = {}
 	for entity in world:query(Active, Frozen) do
 		table.insert(toDelete, entity)
@@ -98,7 +100,10 @@ return {
 
 - **Putting ECS inside simple UI menus or singletons:** Adds indirection with zero performance benefit.
 - **Hallucinating Matter/Flecs APIs on Jecs:** Jecs uses `world:entity()`, `world:component()`, `world:set(e, id, val)`, `world:add(e, tag)`, `world:query(...)` — not `world:spawn(Component({ ... }))` from legacy Matter.
-- **Adding/removing components on every tick for boolean toggles:** Archetype transitions move data between tables; for rapidly toggling flags, consider a boolean field inside a component instead of thrashing tags every frame.
+- **Adding/removing ordinary components on every tick:** Each change moves the entity to another archetype and copies its component values. For flags that toggle often (status effects, one-frame markers), mark the id with `world:add(Stunned, jecs.DontFragment)` or use a boolean field inside a component. With `DontFragment`:
+  - Add the trait before the id is first added to any entity.
+  - Queries are slower to read it, because every row is checked.
+  - A query made only of `DontFragment` terms cannot be `:cached()`.
 
 ## Audit Checklist
 
@@ -106,3 +111,8 @@ return {
 - [ ] Components store plain data/tags only; systems execute in an explicit deterministic order.
 - [ ] Queries use `:with()` / `:without()` and `jecs.pair()` for relationships.
 - [ ] Entity deletion inside query loops is deferred to a list applied after iteration.
+- [ ] Frequently toggled ids use `jecs.DontFragment` (set before first use) or a boolean field.
+
+## Sources
+
+- [Ukendio/jecs](https://github.com/Ukendio/jecs): `how_to/` (queries, wildcards, targets, `044_dont_fragment`), `src/jecs.luau`, `CHANGELOG.md` (checked at `1.0.15`).
