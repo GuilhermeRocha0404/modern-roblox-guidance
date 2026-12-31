@@ -117,7 +117,7 @@ return {
 ## Common AI Anti-Patterns
 
 - **Putting ECS inside simple UI menus or lone singleton objects** (*Recommendation*): Adds indirection for no clear gain. In a game that already uses Jecs, singleton components are a normal way to hold global state.
-- **Hallucinating Matter/Flecs APIs on Jecs:** Jecs uses `world:entity()`, `world:component()`, `world:set(e, id, val)`, `world:add(e, tag)`, `world:query(...)` — not `world:spawn(Component({ ... }))` from legacy Matter.
+- **Hallucinating Matter/Flecs APIs on Jecs:** Jecs uses `world:entity()`, `world:component()`, `world:set(e, id, val)`, `world:add(e, tag)`, `world:query(...)` — not `world:spawn(Component({ ... }))` from Matter.
 - **Adding/removing ordinary components on every tick:** Each change moves the entity to another archetype and copies its component values. For flags that toggle often (status effects, one-frame markers), mark the id with `world:add(Stunned, jecs.DontFragment)` or use a boolean field inside a component. With `DontFragment`:
   - Add the trait before the id is first added to any entity.
   - Queries are slower to read it, because every row is checked. Term order matters: put the term that matches the fewest entities first.

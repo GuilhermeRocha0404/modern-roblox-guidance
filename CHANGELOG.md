@@ -4,6 +4,27 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **ProfileStore purchases (`profilestore-session-locking`, `marketplace-process-receipt`):** A purchase is confirmed only when its `PurchaseId` is in `profile.LastSavedData`; `OnAfterSave` also fires when another server took the session and nothing was saved. The guide now includes `recordPurchaseAsync` with a bounded, ordered `PurchaseIdCache`, which replaces the unbounded `ProcessedReceipts` map.
+- **Jecs (`jecs-ecs-architecture`):** `spawnProjectile` rejects a deleted owner, which could silently attach the projectile to itself or to another entity. Corrected which changes are safe inside a query loop, and the per-frame query is now cached.
+- **Parallel Luau (`parallel-luau-actors`):** Replaced the 4–8 `Actor` limit, which contradicted the docs, with the official guidance. Corrected thread safety rules, `ModuleScript` use, and which messages are copied.
+- **Buffers and native code (`buffers-and-native-codegen`):** The codec rejects non-buffer payloads and invalid entity ids instead of throwing or clamping. Corrected `--!native` platforms and slowdown causes.
+- **ByteNet and Blink (`blink-and-bytenet`):** Corrected the ByteNet `0.4.6` namespace shape and where `MAX_BUFFER_SIZE` must be set with Wally. The guide now asks for Blink `0.18.9` or newer, because older versions let `NaN` bypass declared ranges.
+- **Networking (`networking-security`, `server-authority`):** Use `math.isfinite`, corrected `UnreliableRemoteEvent` delivery rules, and documented `RunService.Rollback` as the exception to storing simulation state in attributes.
+- **Luau (`luau`):** `pruneExpired` clears the current entry directly, as the guide allows.
+
+### Added
+- Warning that `ProfileStore` replaces data saved in another format, plus offline messages, trades, and outage signals.
+- Native codegen limits, `SharedTable` atomic updates, an `Actor` coordinator example, and the new type solver status.
+- Validation of `Instance`, `CFrame`, `ProximityPrompt`, `ClickDetector`, and `DragDetector` input; ByteNet per-frame unreliable batching.
+- `roblox-math.yml`, so Selene accepts `math.isfinite`, and missing Jecs and ProfileStore members in the snippet validator stubs.
+
+### Changed
+- Statements without an official source were removed or marked as *Recommendation*, including `--!strict` and avoiding `InvokeClient`.
+- **Audit status:** The eight Luau, networking, ProfileStore, and Jecs guides completed the full source audit with an independent review, for a total of 13. The other 16 guides are still pending it. Examples are not tested in Roblox Studio.
+
 ## [1.1.3] - 2026-12-30
 
 ### Fixed
