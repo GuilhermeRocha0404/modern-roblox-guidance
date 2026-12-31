@@ -1,4 +1,4 @@
-std = "roblox"
+std = "roblox-math"
 
 [lints]
 mixed_table = "deny"
