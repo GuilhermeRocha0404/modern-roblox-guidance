@@ -4,9 +4,11 @@ description: Build high-throughput data-oriented systems using Jecs (World, enti
 category: engine
 kind: ecosystem
 maturity: live
-last-verified: 2026-12-30
+last-verified: 2026-12-31
 roblox-apis:
+  - RunService.PreSimulation
   - RunService.PostSimulation
+  - RunService.Heartbeat
 tags:
   - ecs
   - jecs
@@ -24,8 +26,8 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` community ecosystem package ([`Ukendio/jecs`](https://github.com/Ukendio/jecs)). Written for `1.0.x`.
-- **Install:** `ukendio/jecs` on Wally. Copies on the Pesde registry under other scopes are not published under the author's name.
-- **When to Use vs. Skip:**
+- **Install:** `ukendio/jecs` on Wally. The Pesde registry only has copies under other scopes, and they are behind (`0.11.0` when checked).
+- **When to Use vs. Skip** (*Recommendation*):
   - **DO use Jecs** for simulation-heavy games with hundreds to thousands of homogeneous entities (projectiles, RTS units, swarms, status-effect combat, modular buffs/debuffs, complex entity relationships).
   - **DO NOT force Jecs** onto simple games, UI state, or small prototypes where plain Luau modules + `CollectionService` + Attributes are simpler and faster to ship.
 
@@ -33,16 +35,21 @@ tags:
 
 | Need | Modern Jecs Pattern (`DO`) | Anti-Pattern (`DO NOT`) |
 | :--- | :--- | :--- |
-| Typed component IDs | `local Position: jecs.Id<Vector3> = world:component()` | Untyped string keys or storing OOP class instances inside components |
+| Typed component IDs | `local Position: jecs.Id<Vector3> = world:component()` | Untyped string keys or (*Recommendation*) storing OOP class instances inside components |
 | Filtered iteration | `world:query(Position, Velocity):with(Active):without(Frozen)` | Fetching all entities and running nested `world:has()` checks inside the loop |
 | Ownership / hierarchy / targets | Built-in `jecs.pair(jecs.ChildOf, parent)` (cascades deletion automatically) & `jecs.Wildcard` | Manual adjacency arrays that go stale when entities despawn |
-| Structural mutations during query | Collect entities to despawn/add/remove, apply after loop (or defer) | Mutating an entity's archetype blindly inside hot queries without care |
+| Structural mutations during query | Deleting the entity the loop is on is safe. *Recommendation:* for anything else (deleting other entities, adding or removing components), collect and apply after the loop, or defer | *Recommendation:* avoid deleting *other* entities, or adding components, inside the loop: some entities can be visited twice |
 
-- **MANDATORY:** Keep components as plain data (numbers, `Vector3`, `CFrame`, small structs, tags) — put behavior in stateless system functions that run in deterministic phase order (`PreSimulation`, `PostSimulation`, `Heartbeat`).
-- **DO:** Use built-in `jecs.ChildOf` for parent-child ownership (it carries `OnDeleteTarget = Delete` and `Exclusive`, so `world:delete(parent)` cascades to children automatically), and custom `jecs.pair(Relation, Target)` for graphs like `TargetedBy`, `EquippedIn`, or status stacks instead of nesting arrays inside component structs.
+- *Recommendation:* Keep components as plain data (numbers, `Vector3`, `CFrame`, small structs, tags) — put behavior in stateless system functions that run in deterministic phase order (`PreSimulation`, `PostSimulation`, `Heartbeat`).
+- **DO:** Stay within 256 component ids per world (`world:component()` plus preregistered `jecs.component()`); past that, creating one errors.
+- **DO:** Use built-in `jecs.ChildOf` for parent-child ownership (it carries `OnDeleteTarget = Delete` and `Exclusive`, so `world:delete(parent)` cascades to children automatically), and custom `jecs.pair(Relation, Target)` for graphs like `TargetedBy`, `EquippedIn`, or status stacks instead of nesting arrays inside component structs. When a target is deleted, a custom pair is only removed from its holders by default; add `jecs.Exclusive` to a relation, before its first use, to allow one target per entity.
+- **DO:** Watch fragmentation: each new pair target creates new archetypes, which every matching query must visit. For a relation with many targets, consider `jecs.DontFragment` (below). `world:cleanup()` frees empty archetypes; call it between frames or rounds, never inside a query loop or a hook.
+- **MANDATORY:** Check `world:contains(entity)` before using an entity id you stored. Ids are recycled: a pair built with a deleted target can silently attach to whatever entity now uses that slot, or to the entity being created.
 - **DO:** Know that a `jecs.Wildcard` query matches at most one pair per entity, and which one is undefined. To read every target of a relation, call `world:target(entity, relation, index)` with `index` starting at `0` until it returns `nil`. Do not use `world:targets()`: `1.0.15` has it, but it is already removed on `main`.
-- **DO:** Cache query objects (`:cached()`) when iterating the exact same component signature every frame on large worlds.
-- **DO NOT:** Mix OOP methods onto Jecs component values; components hold state, systems hold logic.
+- **DO:** Cache query objects (`:cached()`) when iterating the exact same component signature every frame. Create each cached query once: every `:cached()` call registers observers in the world that stay until you call `query:fini()`. Leave ad-hoc queries uncached. *Recommendation:* do not iterate a cached query inside its own loop: the iterator state lives in the query, so pairs are skipped without an error. Create a second query for the inner loop.
+- **DO:** Develop with `jecs.world(true)`: debug mode raises clear errors when you `add`, `set`, `remove` or `delete` with an outdated id, or add `DontFragment` too late. It does not catch a late `Exclusive` or cleanup trait, nor a pair target whose slot was already recycled.
+- **DO NOT:** Make structural changes inside an `OnRemove` hook. Schedule them with `task.defer` and check `world:contains(entity)` there.
+- *Recommendation:* Do not mix OOP methods onto Jecs component values; components hold state, systems hold logic.
 
 ## Core Implementation
 
@@ -56,10 +63,18 @@ local world = jecs.world()
 
 local Position = world:component() :: jecs.Id<Vector3>
 local Velocity = world:component() :: jecs.Id<Vector3>
+-- Tags are plain entities. `jecs.tag()`, called before `jecs.world()`, also works and keeps ids stable.
 local Active: jecs.Id<nil> = world:entity()
 local Frozen: jecs.Id<nil> = world:entity()
 
-local function spawnProjectile(origin: Vector3, velocity: Vector3, owner: jecs.Entity): jecs.Entity
+-- Runs every frame, so it is cached and created only once.
+local movingQuery = world:query(Position, Velocity):with(Active):without(Frozen):cached()
+
+-- Returns nil if `owner` was already deleted.
+local function spawnProjectile(origin: Vector3, velocity: Vector3, owner: jecs.Entity): jecs.Entity?
+	if not world:contains(owner) then
+		return nil
+	end
 	local entity = world:entity()
 	world:set(entity, Position, origin)
 	world:set(entity, Velocity, velocity)
@@ -70,19 +85,22 @@ local function spawnProjectile(origin: Vector3, velocity: Vector3, owner: jecs.E
 end
 
 local function stepMovement(deltaTime: number): ()
-	for entity, pos, vel in world:query(Position, Velocity):with(Active):without(Frozen) do
+	for entity, pos, vel in movingQuery do
 		world:set(entity, Position, pos + vel * deltaTime)
 	end
 end
 
 local function despawnFrozen(): ()
-	-- Collect first, then delete after the query loop has finished.
+	-- Collect first, then delete after the query loop has finished. Deleting only the current entity in the
+	-- loop would also be safe; collecting stays safe if this later deletes other entities.
 	local toDelete: { jecs.Entity } = {}
 	for entity in world:query(Active, Frozen) do
 		table.insert(toDelete, entity)
 	end
 	for _, entity in toDelete do
-		world:delete(entity)
+		if world:contains(entity) then -- May already be gone through a cascade.
+			world:delete(entity)
+		end
 	end
 end
 
@@ -98,11 +116,11 @@ return {
 
 ## Common AI Anti-Patterns
 
-- **Putting ECS inside simple UI menus or singletons:** Adds indirection with zero performance benefit.
+- **Putting ECS inside simple UI menus or lone singleton objects** (*Recommendation*): Adds indirection for no clear gain. In a game that already uses Jecs, singleton components are a normal way to hold global state.
 - **Hallucinating Matter/Flecs APIs on Jecs:** Jecs uses `world:entity()`, `world:component()`, `world:set(e, id, val)`, `world:add(e, tag)`, `world:query(...)` — not `world:spawn(Component({ ... }))` from legacy Matter.
 - **Adding/removing ordinary components on every tick:** Each change moves the entity to another archetype and copies its component values. For flags that toggle often (status effects, one-frame markers), mark the id with `world:add(Stunned, jecs.DontFragment)` or use a boolean field inside a component. With `DontFragment`:
   - Add the trait before the id is first added to any entity.
-  - Queries are slower to read it, because every row is checked.
+  - Queries are slower to read it, because every row is checked. Term order matters: put the term that matches the fewest entities first.
   - A query made only of `DontFragment` terms cannot be `:cached()`.
 
 ## Audit Checklist
@@ -110,9 +128,13 @@ return {
 - [ ] ECS is justified by entity count or compositional complexity (not forced on trivial state).
 - [ ] Components store plain data/tags only; systems execute in an explicit deterministic order.
 - [ ] Queries use `:with()` / `:without()` and `jecs.pair()` for relationships.
-- [ ] Entity deletion inside query loops is deferred to a list applied after iteration.
+- [ ] Query loops only delete the entity they are on; other structural changes go to a list applied after iteration.
+- [ ] Stored entity ids are checked with `world:contains()` before use, including pair targets.
+- [ ] Queries that run every frame are `:cached()` and created once.
 - [ ] Frequently toggled ids use `jecs.DontFragment` (set before first use) or a boolean field.
 
 ## Sources
 
-- [Ukendio/jecs](https://github.com/Ukendio/jecs): `how_to/` (queries, wildcards, targets, `044_dont_fragment`), `src/jecs.luau`, `CHANGELOG.md` (checked at `1.0.15`).
+- [Ukendio/jecs](https://github.com/Ukendio/jecs): `how_to/` (entities, tags, singletons, queries, caching, wildcards, targets, cleanup, fragmentation, hooks, `044_dont_fragment`, `045_dont_fragment_queries`), `src/jecs.luau`, `CHANGELOG.md` (checked at `1.0.15`).
+- Pesde registry search for `jecs` (checked 2026-12-31).
+- Roblox Creator Docs: `RunService` (`PreSimulation`, `PostSimulation`, `Heartbeat`).

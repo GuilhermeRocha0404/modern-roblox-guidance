@@ -32,7 +32,7 @@ tags:
 
 - **Status:** `live` (server-side). `BindReceiptHandler` is the alternative to the legacy `ProcessReceipt` callback; selling developer products requires processing receipts with one of them.
 - **Why It Matters:** Getting receipt processing wrong loses real player Robux or lets exploiters/crashes duplicate paid rewards.
-- **Choosing One Source of Truth:** Store currency and its receipts in the **same key** as the rest of the player's data, so they change atomically. Do **not** split currency across a separate monetization DataStore and `ProfileStore`, or across two DataStores: that creates two diverging balances. If the game uses `ProfileStore` (see `profilestore-session-locking`), grant rewards into `profile.Data` and return `Processed` only after save confirmation via `profile.OnAfterSave` / `profile.LastSavedData`. Use the standalone DataStore pattern below only when persisting monetization natively without `ProfileStore` (and bound the stored receipt history so the key never approaches Roblox's 4 MB value limit).
+- **Choosing One Source of Truth:** Store currency and its receipts in the **same key** as the rest of the player's data, so they change atomically. Do **not** split currency across a separate monetization DataStore and `ProfileStore`, or across two DataStores: that creates two diverging balances. If the game uses `ProfileStore` (see `profilestore-session-locking`), grant rewards into `profile.Data` and return `Processed` only when the `PurchaseId` is present in `profile.LastSavedData` (`profile.OnAfterSave` firing does not confirm it by itself). Use the standalone DataStore pattern below only when persisting monetization natively without `ProfileStore` (and bound the stored receipt history so the key never approaches Roblox's 4 MB value limit).
 
 ## Modern Pattern vs. Legacy
 
@@ -44,7 +44,7 @@ tags:
 | Game Pass checks | `pcall` around `UserOwnsGamePassAsync(userId, passId)` every time access matters; apply benefits at runtime | Saving or session-caching an "owns pass" flag, or granting permanent rewards from it |
 
 - *Recommendation:* Prefer `MarketplaceService:BindReceiptHandler(Enum.ReceiptType.DeveloperProduct, handler, productIdFilter?)` for new systems (bound handlers take precedence over legacy `ProcessReceipt`, allowing modular incremental adoption). If maintaining legacy `MarketplaceService.ProcessReceipt`, assign it **exactly once** in a single central server script — multiple assignments silently overwrite earlier handlers.
-- **MANDATORY:** Persist `receiptInfo.PurchaseId` atomically together with the granted reward (via `DataStore:UpdateAsync` or `ProfileStore` + `OnAfterSave`/`LastSavedData` confirmation) **before** returning `Enum.ReceiptDecision.Processed` (or `Enum.ProductPurchaseDecision.PurchaseGranted` in legacy `ProcessReceipt`).
+- **MANDATORY:** Persist `receiptInfo.PurchaseId` atomically together with the granted reward (via `DataStore:UpdateAsync` or `ProfileStore` with the `PurchaseId` present in `LastSavedData`) **before** returning `Enum.ReceiptDecision.Processed` (or `Enum.ProductPurchaseDecision.PurchaseGranted` in legacy `ProcessReceipt`).
 - **MANDATORY:** Do not let players buy while their data is missing or failed to load, because the purchase cannot be saved.
 - **MANDATORY:** Make every product handler **idempotent**: if `PurchaseId` is already recorded as granted, do NOT grant the reward a second time — immediately return `Enum.ReceiptDecision.Processed`.
 - **DO NOT:** Grant Developer Products inside `PromptProductPurchaseFinished` — it only says the prompt closed. The purchase can still fail in the backend, and granting there bypasses receipt redelivery.
@@ -75,7 +75,7 @@ Passes can offer a free trial that lasts one game session (available to players 
 --!strict
 -- Native DataStore Developer Product receipt handler using MarketplaceService:BindReceiptHandler.
 -- If your game uses ProfileStore, store currency & receipts inside profile.Data instead and
--- return Processed only after OnAfterSave / LastSavedData confirms the write. If the server
+-- return Processed only when the PurchaseId is present in LastSavedData. If the server
 -- keeps an in-memory copy of this record, add the coins AND the PurchaseId there too, even when
 -- the receipt was already recorded; otherwise the next save undoes the grant.
 
