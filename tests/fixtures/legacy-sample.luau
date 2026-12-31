@@ -24,6 +24,7 @@ bv.Parent = part
 
 local ray = Ray.new(Vector3.zero, Vector3.new(0, -10, 0))
 local _hit = workspace:FindPartOnRay(ray)
+local _inRegion = workspace:FindPartsInRegion3WithWhiteList(Region3.new(Vector3.zero, Vector3.one), {})
 
 local _oldPath = PathfindingService:FindPathAsync(Vector3.zero, Vector3.new(10, 0, 0))
 local humanoid = workspace:FindFirstChildOfClass("Humanoid")

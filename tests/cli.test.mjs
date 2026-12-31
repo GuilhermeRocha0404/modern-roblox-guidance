@@ -164,6 +164,9 @@ test("legacy-scan detects true legacy patterns and avoids comment/string false p
     assert.ok(ruleIds.has(expected), `Expected legacy-scan to detect '${expected}'`);
   }
 
+  // The engine spells this one with a capital L: FindPartsInRegion3WithWhiteList
+  assert.equal(legacyReport.findings.filter((f) => f.ruleId === "legacy-ray-findpart").length, 2);
+
   // Every finding must carry keepWhen and dropWhen rubrics
   for (const f of legacyReport.findings) {
     assert.ok(f.keepWhen && f.keepWhen.length > 10, `Missing keepWhen on ${f.ruleId}`);

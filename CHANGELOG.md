@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Buffers and native code (`buffers-and-native-codegen`):** The codec rejects non-buffer payloads and invalid entity ids instead of throwing or clamping. Corrected `--!native` platforms and slowdown causes.
 - **ByteNet and Blink (`blink-and-bytenet`):** Corrected the ByteNet `0.4.6` namespace shape and where `MAX_BUFFER_SIZE` must be set with Wally. The guide now asks for Blink `0.18.9` or newer, because older versions let `NaN` bypass declared ranges.
 - **Networking (`networking-security`, `server-authority`):** Use `math.isfinite`, corrected `UnreliableRemoteEvent` delivery rules, and documented `RunService.Rollback` as the exception to storing simulation state in attributes.
+- **`legacy-scan`:** Detects `FindPartsInRegion3WithWhiteList`, which a wrong letter case let through, and no longer calls `FindPathAsync` deprecated; the docs call it superseded.
 - **Luau (`luau`):** `pruneExpired` clears the current entry directly, as the guide allows.
 
 ### Added

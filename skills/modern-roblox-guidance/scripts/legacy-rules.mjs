@@ -236,7 +236,7 @@ export const LEGACY_RULES = [
     guideId: "spatial-queries-shapecast",
     severity: "high",
     fileScope: "luau",
-    pattern: /:(?:FindPartOnRay(?:WithIgnoreList|WithWhitelist)?|FindPartsInRegion3(?:WithIgnoreList|WithWhitelist)?)\s*\(/g,
+    pattern: /:(?:FindPartOnRay(?:WithIgnoreList|WithWhitelist)?|FindPartsInRegion3(?:WithIgnoreList|WithWhiteList)?)\s*\(/g,
     message: "Deprecated ray/region spatial query. Use Workspace:Raycast(), Blockcast(), Spherecast(), Shapecast(), or GetPartBoundsInBox() with RaycastParams/OverlapParams.",
     keepWhen: "Performing hitscan, ground checks, line-of-sight, or volume overlap queries.",
     dropWhen: "Explicitly guarded fallback wrapper for legacy third-party module."
@@ -247,7 +247,7 @@ export const LEGACY_RULES = [
     severity: "high",
     fileScope: "luau",
     pattern: /:(?:FindPathAsync|ComputeRawPathAsync|ComputeSmoothPathAsync)\s*\(/g,
-    message: "Deprecated PathfindingService method. Use PathfindingService:CreatePath(agentParams) followed by path:ComputeAsync(start, goal).",
+    message: "Deprecated or superseded PathfindingService method. Use PathfindingService:CreatePath(agentParams) followed by path:ComputeAsync(start, goal).",
     keepWhen: "Computing NPC navigation paths.",
     dropWhen: "Only inside an automated migration/compatibility test fixture."
   },
