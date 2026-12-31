@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Warning that `ProfileStore` replaces data saved in another format, plus offline messages, trades, and outage signals.
 - Native codegen limits, `SharedTable` atomic updates, an `Actor` coordinator example, and the new type solver status.
 - Validation of `Instance`, `CFrame`, `ProximityPrompt`, `ClickDetector`, and `DragDetector` input; ByteNet per-frame unreliable batching.
+- Jecs query reuse rules (an uncached query object can be looped over only once) and a note that Wally links do not re-export the `ProfileStore` and Jecs types.
 - `roblox-math.yml`, so Selene accepts `math.isfinite`, and missing Jecs and ProfileStore members in the snippet validator stubs.
 
 ### Changed

@@ -24,7 +24,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` community ecosystem module ([`MadStudioRoblox/ProfileStore`](https://github.com/MadStudioRoblox/ProfileStore) by loleris, the successor to `ProfileService`, which is no longer supported). Server only.
-- **Install:** `lm-loleris/profilestore` on Wally (`1.0.3`, `server` realm), or the module from the Roblox library linked in the project README.
+- **Install:** `lm-loleris/profilestore` on Wally (`1.0.3`, `server` realm), or the module from the Roblox library linked in the project README. Wally's link module only does `return require(...)`, so it does not re-export types and `ProfileStore.Profile<T>` is an unknown type to the type checker (the code still runs). *Recommendation:* after each `wally install`, run [`wally-package-types`](https://github.com/JohnnyMorganz/wally-package-types), which adds the exports.
 - **When to Use:** *Recommendation:* use it whenever a game stores player currencies, inventories, trading, or progression where item duplication (duping) or server-hop race conditions would hurt the economy. It is not designed for leaderboards or any kind of global state.
 - **Migrating from `ProfileService`:** `ProfileStore` loads the same data from the same keys. `ProfileService` may fail to load those profiles again once `MessageAsync` is used, so test with Studio API access before publishing.
 - **DO NOT:** Point `ProfileStore.New` at a DataStore whose keys hold data in any other format (such as your own `UpdateAsync` records). Starting a session replaces that data with the template, and the only signs are a warning and the `ProfileStore.OnOverwrite` signal. *Recommendation:* use a new store name and copy the old values in on first load.
@@ -196,4 +196,5 @@ return {
 
 - [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore): `ProfileStore.luau`, `docs/api.md`, `docs/tutorial/`, `docs/troubleshooting/`, `docs/devproducts/`, `docs/datause/` (checked at `1.0.3`).
 - [MadStudioRoblox/ProfileService](https://github.com/MadStudioRoblox/ProfileService): legacy names and support notice.
+- [Wally link modules](https://github.com/UpliftGames/wally/blob/main/src/installation.rs) (no type re-exports).
 - Roblox Creator Docs: [right to be forgotten](https://create.roblox.com/docs/cloud-services/data-stores/right-to-be-forgotten), [data store limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits), `Players.PlayerAdded`.

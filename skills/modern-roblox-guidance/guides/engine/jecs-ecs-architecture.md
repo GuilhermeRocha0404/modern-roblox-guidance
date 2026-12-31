@@ -26,7 +26,7 @@ tags:
 ## Baseline & Support
 
 - **Status:** `live` community ecosystem package ([`Ukendio/jecs`](https://github.com/Ukendio/jecs)). Written for `1.0.x`.
-- **Install:** `ukendio/jecs` on Wally. The Pesde registry only has copies under other scopes, and they are behind (`0.11.0` when checked).
+- **Install:** `ukendio/jecs` on Wally. The Pesde registry only has copies under other scopes, and they are behind (`0.11.0` when checked). Wally's link module only does `return require(...)`, so it does not re-export types and `jecs.Id<T>` is an unknown type to the type checker (the code still runs). *Recommendation:* after each `wally install`, run [`wally-package-types`](https://github.com/JohnnyMorganz/wally-package-types), which adds the exports.
 - **When to Use vs. Skip** (*Recommendation*):
   - **DO use Jecs** for simulation-heavy games with hundreds to thousands of homogeneous entities (projectiles, RTS units, swarms, status-effect combat, modular buffs/debuffs, complex entity relationships).
   - **DO NOT force Jecs** onto simple games, UI state, or small prototypes where plain Luau modules + `CollectionService` + Attributes are simpler and faster to ship.
@@ -46,7 +46,7 @@ tags:
 - **DO:** Watch fragmentation: each new pair target creates new archetypes, which every matching query must visit. For a relation with many targets, consider `jecs.DontFragment` (below). `world:cleanup()` frees empty archetypes; call it between frames or rounds, never inside a query loop or a hook.
 - **MANDATORY:** Check `world:contains(entity)` before using an entity id you stored. Ids are recycled: a pair built with a deleted target can silently attach to whatever entity now uses that slot, or to the entity being created.
 - **DO:** Know that a `jecs.Wildcard` query matches at most one pair per entity, and which one is undefined. To read every target of a relation, call `world:target(entity, relation, index)` with `index` starting at `0` until it returns `nil`. Do not use `world:targets()`: `1.0.15` has it, but it is already removed on `main`.
-- **DO:** Cache query objects (`:cached()`) when iterating the exact same component signature every frame. Create each cached query once: every `:cached()` call registers observers in the world that stay until you call `query:fini()`. Leave ad-hoc queries uncached. *Recommendation:* do not iterate a cached query inside its own loop: the iterator state lives in the query, so pairs are skipped without an error. Create a second query for the inner loop.
+- **DO:** Cache query objects (`:cached()`) when iterating the exact same component signature every frame. Create each cached query once: every `:cached()` call registers observers in the world that stay until you call `query:fini()`. Leave ad-hoc queries uncached, and write them inline in the `for`: an uncached query object keeps its iterator, so a second loop over the same object continues where the first stopped, and yields nothing after a full pass, without an error. A cached query restarts on every loop, but its iterator state is shared: do not iterate it inside its own loop, or pairs are skipped without an error. Create a second query for the inner loop.
 - **DO:** Develop with `jecs.world(true)`: debug mode raises clear errors when you `add`, `set`, `remove` or `delete` with an outdated id, or add `DontFragment` too late. It does not catch a late `Exclusive` or cleanup trait, nor a pair target whose slot was already recycled.
 - **DO NOT:** Make structural changes inside an `OnRemove` hook. Schedule them with `task.defer` and check `world:contains(entity)` there.
 - *Recommendation:* Do not mix OOP methods onto Jecs component values; components hold state, systems hold logic.
@@ -136,5 +136,6 @@ return {
 ## Sources
 
 - [Ukendio/jecs](https://github.com/Ukendio/jecs): `how_to/` (entities, tags, singletons, queries, caching, wildcards, targets, cleanup, fragmentation, hooks, `044_dont_fragment`, `045_dont_fragment_queries`), `src/jecs.luau`, `CHANGELOG.md` (checked at `1.0.15`).
+- [Wally link modules](https://github.com/UpliftGames/wally/blob/main/src/installation.rs) (no type re-exports).
 - Pesde registry search for `jecs` (checked 2026-12-31).
 - Roblox Creator Docs: `RunService` (`PreSimulation`, `PostSimulation`, `Heartbeat`).
