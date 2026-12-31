@@ -56,6 +56,7 @@ export type World = {
 	has: (self: World, entity: Entity, ...Id<any>) -> boolean,
 	remove: (self: World, entity: Entity, id: Id<any>) -> (),
 	delete: (self: World, entity: Entity) -> (),
+	contains: (self: World, entity: Entity) -> boolean,
 	query: (self: World, ...Id<any>) -> any,
 }
 
@@ -104,6 +105,8 @@ export type Profile<T> = {
 	AddUserId: (self: Profile<T>, userId: number) -> (),
 	Reconcile: (self: Profile<T>) -> (),
 	EndSession: (self: Profile<T>) -> (),
+	IsActive: (self: Profile<T>) -> boolean,
+	Save: (self: Profile<T>) -> (),
 }
 
 export type ProfileStoreInstance<T> = {
