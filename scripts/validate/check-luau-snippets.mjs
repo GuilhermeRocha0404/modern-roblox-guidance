@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Extracts all modern ```luau fenced code blocks from every guide and validates them with
 // `luau-lsp analyze` (--!strict against official globalTypes.d.luau + ecosystem package stubs)
-// and `selene` (std = "roblox").
+// and `selene` (std = "roblox-math": the Roblox standard library plus `math.isfinite`).
 
 import fs from "node:fs";
 import path from "node:path";

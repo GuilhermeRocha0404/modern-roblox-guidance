@@ -1,0 +1,8 @@
+# Selene 0.33.0 does not know `math.isfinite` yet, although it is in the Roblox `math` reference.
+# Delete this file and set `std = "roblox"` in selene.toml once Selene ships it.
+base: roblox
+globals:
+  math.isfinite:
+    args:
+      - type: number
+    must_use: true
