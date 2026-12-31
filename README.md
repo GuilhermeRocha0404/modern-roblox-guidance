@@ -97,7 +97,7 @@ npm run validate:freshness
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
 
-## Public API & SemVer Contract (`v1.1.3`)
+## Public API & SemVer Contract (`v1.1.4`)
 
 Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantees backward compatibility for:
 - **CLI subcommands & flags:** `search` (`--limit`, `--category`/`-c`), `retrieve` (`--inline`), `list` (`--categories`, `--category`/`-c`), `legacy-scan` (`--json`, `--inline`, `--fail-on-findings`), and `--version` / `-v`.

@@ -4,7 +4,7 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.4] - 2026-12-31
 
 ### Fixed
 - **ProfileStore purchases (`profilestore-session-locking`, `marketplace-process-receipt`):** A purchase is confirmed only when its `PurchaseId` is in `profile.LastSavedData`; `OnAfterSave` also fires when another server took the session and nothing was saved. The guide now includes `recordPurchaseAsync` with a bounded, ordered `PurchaseIdCache`, which replaces the unbounded `ProcessedReceipts` map.

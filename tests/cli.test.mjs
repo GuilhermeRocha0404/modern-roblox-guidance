@@ -265,7 +265,7 @@ test("CLI --version and legacy-scan --fail-on-findings behave as documented", ()
   for (const flag of ["--version", "-v"]) {
     const verRes = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: "utf8" });
     assert.equal(verRes.status, 0);
-    assert.equal(verRes.stdout.trim(), "1.1.3");
+    assert.equal(verRes.stdout.trim(), "1.1.4");
   }
 
   const failRes = spawnSync(
@@ -323,7 +323,7 @@ test("canonical alias resolution works cleanly without catalog duplication", () 
 test("all 29 guides pass freshness SLA, last-verified schema, and maturity coherence lint", () => {
   const guides = loadAllGuides();
   // Pin reference clock in unit tests so PR CI stays time-invariant; validate:freshness uses wall clock.
-  const report = checkGuideFreshness(guides, { now: new Date("2026-12-30T00:00:00Z") });
+  const report = checkGuideFreshness(guides, { now: new Date("2026-12-31T00:00:00Z") });
   assert.ok(report.ok, `Freshness/coherence errors:\n${report.errors.join("\n")}`);
 
   // Regression guard: ensure live guides with historical 'Client Beta graduated' prose do not false-positive,
@@ -381,7 +381,7 @@ test("all 29 guides pass freshness SLA, last-verified schema, and maturity coher
   assert.equal(checkGuideFreshness([syntheticLiveGraduated, collidingAlias], { now: new Date("2026-12-15T00:00:00Z") }).ok, false);
 
   const freshnessScript = path.join(REPO_ROOT, "scripts", "validate", "check-freshness.mjs");
-  const okCli = spawnSync(process.execPath, [freshnessScript, "--now=2026-12-30"], { encoding: "utf8" });
+  const okCli = spawnSync(process.execPath, [freshnessScript, "--now=2026-12-31"], { encoding: "utf8" });
   assert.equal(okCli.status, 0);
   const expiredCli = spawnSync(process.execPath, [freshnessScript, "--now=2027-06-14"], { encoding: "utf8" });
   assert.equal(expiredCli.status, 1);
