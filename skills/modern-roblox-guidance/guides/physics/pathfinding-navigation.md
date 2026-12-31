@@ -5,15 +5,7 @@ category: physics
 kind: use-case
 maturity: live
 last-verified: 2026-12-31
-roblox-apis:
-  - PathfindingService
-  - PathfindingService.CreatePath
-  - Path
-  - Path.ComputeAsync
-  - Path.GetWaypoints
-  - Path.Blocked
-  - PathfindingModifier
-  - PathfindingLink
+roblox-apis: [PathfindingService, PathfindingService.CreatePath, Path, Path.ComputeAsync, Path.GetWaypoints, Path.Blocked, PathfindingModifier, PathfindingLink]
 tags: [pathfinding, npc, enemy, ai, navmesh, navigation, pathfindingmodifier, pathfindinglink, waypoints]
 ---
 
@@ -44,8 +36,8 @@ tags: [pathfinding, npc, enemy, ai, navmesh, navigation, pathfindingmodifier, pa
 
 ```luau
 --!strict
--- Cancellable NPC path follower. It never retries. Recommendation: on "failed" (which includes unreachable goals),
--- wait 0.25-0.5s, call followPath again, and limit the number of attempts.
+-- Cancellable NPC path follower. It never retries. Recommendation: on "failed" (which includes unreachable goals
+-- and errors, such as an invalid config), wait 0.25-0.5s, call followPath again, and limit the number of attempts.
 -- Don't retry on "cancelled": cancelPath() or a newer followPath() ended the run, or the NPC died or left Workspace.
 local PathfindingService = game:GetService("PathfindingService")
 
@@ -58,19 +50,26 @@ export type AgentConfig = {
 	Costs: { [string]: number }?,
 }
 export type Outcome = "reached" | "failed" | "cancelled"
+
 -- One run per humanoid: MoveToFinished doesn't say which MoveTo call it belongs to.
-local activeRuns: { [Humanoid]: (outcome: Outcome, keepMoving: boolean?) -> () } = {}
+local activeRuns: { [Humanoid]: ((outcome: Outcome, keepMoving: boolean?) -> ())? } = {}
 
 local function computeSafeWaypoints(startPos: Vector3, goalPos: Vector3, config: AgentConfig): (Path?, { PathWaypoint })
-	local path = PathfindingService:CreatePath(config :: any)
-	local ok, err = pcall(path.ComputeAsync, path, startPos, goalPos)
-	if ok and path.Status == Enum.PathStatus.Success then
+	local path: Path? = nil
+	local ok, err = pcall(function()
+		local newPath = PathfindingService:CreatePath(config :: any)
+		path = newPath
+		newPath:ComputeAsync(startPos, goalPos)
+	end)
+	if ok and path ~= nil and path.Status == Enum.PathStatus.Success then
 		return path, path:GetWaypoints()
 	end
 	if not ok then
-		warn(`Path ComputeAsync error: {tostring(err)}`)
+		warn(`Path error: {tostring(err)}`)
 	end
-	path:Destroy()
+	if path ~= nil then
+		path:Destroy()
+	end
 	return nil, {}
 end
 
@@ -98,7 +97,6 @@ local function followPath(
 		return -- called from inside a "cancelled" callback
 	end
 	local finished, traversing = false, false
-	local currentIndex = 2
 	local connections: { RBXScriptConnection } = {} -- all released in finish()
 	local timeoutThread: thread? = nil
 	local path: Path? = nil
@@ -138,7 +136,7 @@ local function followPath(
 	activeRuns[humanoid] = finish
 
 	local newPath, waypoints = computeSafeWaypoints(rootPart.Position, goalPos, config)
-	if finished or newPath == nil or #waypoints < 2 then
+	if finished or newPath == nil or #waypoints == 0 then
 		if newPath ~= nil then
 			newPath:Destroy()
 		end
@@ -146,6 +144,8 @@ local function followPath(
 		return
 	end
 	path = newPath
+	-- Skip the start position, unless it is the only waypoint or a PathfindingLink begins there.
+	local currentIndex = if #waypoints == 1 or waypoints[1].Action == Enum.PathWaypointAction.Custom then 1 else 2
 	local function stepToCurrentWaypoint(): ()
 		if finished or not isAlive() then
 			finish("cancelled")
@@ -206,7 +206,7 @@ return { computeSafeWaypoints = computeSafeWaypoints, followPath = followPath, c
 ## Common AI Anti-Patterns
 
 - **Computing one path per agent:** Try reusing a path for agents that start and end in similar places. When only the route changes, `ComputeAsync` can also be called again on the same `Path`; the example creates one per run so that each run can destroy its own.
-- **Starting at `waypoints[1]`:** Waypoints run from path start to path end, so index 1 is where the NPC was when the path was computed. *Recommendation:* start at `waypoints[2]` so the NPC doesn't walk back to it; the official sample also skips initial waypoints less than 2 studs away horizontally.
+- **Starting at `waypoints[1]`:** Waypoints run from path start to path end, so index 1 is where the NPC was when the path was computed. *Recommendation:* start at `waypoints[2]`, unless there is only one waypoint or the first one has a `Custom` action, so the NPC doesn't walk back to it; the official sample also skips initial waypoints less than 2 studs away horizontally.
 
 ## Audit Checklist
 
