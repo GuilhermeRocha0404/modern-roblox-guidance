@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Buffers and native code (`buffers-and-native-codegen`):** The codec rejects non-buffer payloads and invalid entity ids instead of throwing or clamping. Corrected `--!native` platforms and slowdown causes.
 - **ByteNet and Blink (`blink-and-bytenet`):** Corrected the ByteNet `0.4.6` namespace shape and where `MAX_BUFFER_SIZE` must be set with Wally. The guide now asks for Blink `0.18.9` or newer, because older versions let `NaN` bypass declared ranges.
 - **Networking (`networking-security`, `server-authority`):** Use `math.isfinite`, corrected `UnreliableRemoteEvent` delivery rules, and documented `RunService.Rollback` as the exception to storing simulation state in attributes.
+- **Pathfinding (`pathfinding-navigation`):** The follower allows one run per `Humanoid`, can be cancelled while the path is computed, reports `"reached"`, `"failed"`, or `"cancelled"`, stops the NPC when a run fails, and handles `CreatePath` errors and single-waypoint paths.
+- **Spatial queries (`spatial-queries-shapecast`):** `Ray` is no longer called deprecated. The melee sweep dropped `RespectCanCollide`, which skipped arms and legs, and `MaxParts = 64`, which could drop targets. Filters now use `ExcludeInstances` and `IncludeInstances`.
+- **Input (`input-action-system`, `input`):** Corrected where `InputContext`s live with and without Server Authority, and what `Sink` blocks; the example menu now really suspends gameplay input. `MouseDelta` and `TouchDelta` are velocities in pixels per second. The `ProximityPrompt` example rejects `NaN` positions and disabled prompts.
+- **Physics and animation (`physics-animation`):** Corrected which side can call `ApplyImpulse`, limited `AnimationTrack` caching to the traditional model, and the collision group example now assigns its groups.
+- **Constraint movers (`constraint-movers`):** Documented that `AngularVelocity.MaxTorque` defaults to `0`, other defaults, and when force limits apply. The dash rejects invalid directions and anchored parts.
+- **Character controllers (`character-controller-manager`):** Set the initial `FacingDirection` and added a jump that is not cancelled by the ground sensor.
 - **`legacy-scan`:** Detects `FindPartsInRegion3WithWhiteList`, which a wrong letter case let through, and no longer calls `FindPathAsync` deprecated; the docs call it superseded.
 - **Luau (`luau`):** `pruneExpired` clears the current entry directly, as the guide allows.
 
@@ -21,11 +27,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Native codegen limits, `SharedTable` atomic updates, an `Actor` coordinator example, and the new type solver status.
 - Validation of `Instance`, `CFrame`, `ProximityPrompt`, `ClickDetector`, and `DragDetector` input; ByteNet per-frame unreliable batching.
 - Jecs query reuse rules (an uncached query object can be looped over only once) and a note that Wally links do not re-export the `ProfileStore` and Jecs types.
+- Agent parameter defaults, pathfinding failure cases, spatial query thread safety and size limits, touch bindings, `InputBinding:Fire`, and the status of the Character Controller Library.
+- Official sources listed in the seven movement, spatial, and input guides.
 - `roblox-math.yml`, so Selene accepts `math.isfinite`, and missing Jecs and ProfileStore members in the snippet validator stubs.
 
 ### Changed
-- Statements without an official source were removed or marked as *Recommendation*, including `--!strict` and avoiding `InvokeClient`.
-- **Audit status:** The eight Luau, networking, ProfileStore, and Jecs guides completed the full source audit with an independent review, for a total of 13. The other 16 guides are still pending it. Examples are not tested in Roblox Studio.
+- Statements without an official source were removed or marked as *Recommendation*, including `--!strict`, avoiding `InvokeClient`, and `SetNetworkOwner(nil)` for NPCs, which now carries the official caveats.
+- **Audit status:** The eight Luau, networking, ProfileStore, and Jecs guides and the seven movement, spatial, and input guides completed the full source audit with an independent review, for a total of 20. The other 9 guides are still pending it. Examples are not tested in Roblox Studio.
 
 ## [1.1.3] - 2026-12-30
 
