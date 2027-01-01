@@ -317,8 +317,8 @@ export const LEGACY_RULES = [
     severity: "high",
     fileScope: "luau",
     pattern: /\b(?:LegacyChatService|DefaultChatSystemChatEvents)\b|Chat\s*:\s*Chat\s*\(/g,
-    message: "Removed/deprecated legacy chat API. Use TextChatService (TextChannel, TextSource, DisplayBubble) instead.",
-    keepWhen: "Any active Roblox experience (LegacyChatService is removed).",
+    message: "Deprecated legacy chat API. Use TextChatService (TextChannel, TextSource, DisplayBubble) instead.",
+    keepWhen: "Any active Roblox experience (the legacy chat system is deprecated and Roblox auto-migrates experiences to TextChatService).",
     dropWhen: "Historical documentation or test fixture verifying legacy detection."
   },
   {
@@ -337,8 +337,8 @@ export const LEGACY_RULES = [
     severity: "medium",
     fileScope: "config-or-doc",
     pattern: /studio-rust-mcp-server/gi,
-    message: "Deprecated Roblox/studio-rust-mcp-server reference. Use Roblox Studio's native built-in MCP Server (Assistant -> Manage MCP Servers).",
+    message: "Archived Roblox/studio-rust-mcp-server reference (no longer actively developed). Use Roblox Studio's built-in MCP Server (Assistant -> Manage MCP Servers -> Enable Studio as MCP server).",
     keepWhen: "Configuring MCP servers for AI coding agents in a Roblox project.",
-    dropWhen: "Changelog or documentation explicitly explaining why studio-rust-mcp-server was deprecated."
+    dropWhen: "Changelog or documentation explicitly explaining why studio-rust-mcp-server was archived."
   }
 ];

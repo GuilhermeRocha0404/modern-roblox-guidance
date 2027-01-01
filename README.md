@@ -8,7 +8,7 @@ Designed for AI coding agents (**Antigravity**, **Claude Code**, **Codex**, **Op
 
 ## Why This Exists
 
-AI coding agents frequently default to obsolete Roblox patterns from older training data (`wait()`, `BodyVelocity`, `FindPartOnRay`, `Humanoid:LoadAnimation`, `LegacyChatService`, `ProfileService`, `SetAsync` without session locking, `PromptProductPurchaseFinished` for Robux grants, or the deprecated `Roblox/studio-rust-mcp-server`).
+AI coding agents frequently default to obsolete Roblox patterns from older training data (`wait()`, `BodyVelocity`, `FindPartOnRay`, `Humanoid:LoadAnimation`, `LegacyChatService`, `ProfileService`, `SetAsync` without session locking, `PromptProductPurchaseFinished` for Robux grants, or the archived `Roblox/studio-rust-mcp-server`).
 
 **Modern Roblox Guidance** solves this with:
 
