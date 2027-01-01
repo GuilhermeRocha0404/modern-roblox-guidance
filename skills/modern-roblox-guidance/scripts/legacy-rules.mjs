@@ -114,7 +114,7 @@ export const LEGACY_RULES = [
     severity: "medium",
     fileScope: "luau",
     pattern: /(?<![.\w:])\btick\s*\(\s*\)/g,
-    message: "Legacy tick() uses local timezone clock. Use os.clock() for deltas/profiling or workspace:GetServerTimeNow() / DateTime.now() for synced timestamps.",
+    message: "tick() reads the device clock and can differ across time zones and operating systems. Use os.clock() for deltas/profiling, workspace:GetServerTimeNow() for timestamps synced with the server, or DateTime.now() for wall time from the device clock.",
     keepWhen: "Measuring elapsed durations, cooldowns, or server-client timestamps.",
     dropWhen: "Calling a local variable/method named tick or maintaining a legacy DataStore key format that explicitly requires old epoch math."
   },
@@ -144,9 +144,9 @@ export const LEGACY_RULES = [
     severity: "low",
     fileScope: "luau",
     pattern: /\bfor\b[^=\n]+?\bin\s+(?:i?pairs)\s*\(/g,
-    message: "Legacy pairs()/ipairs() iteration. Prefer Luau generalized iteration: 'for k, v in tbl do'.",
+    message: "Unneeded pairs()/ipairs() iteration (neither is deprecated). Prefer Luau generalized iteration: 'for k, v in tbl do'.",
     keepWhen: "Iterating over standard arrays or dictionaries in modern Luau.",
-    dropWhen: "Iterating over a custom metatable object that specifically relies on __pairs/__ipairs semantics or strict sequential stop-at-nil array behavior."
+    dropWhen: "Code that must also run on vanilla Lua, or ipairs() that intentionally stops at the first nil or iterates only the array part of a mixed table."
   },
   {
     ruleId: "legacy-missing-strict",
@@ -217,7 +217,7 @@ export const LEGACY_RULES = [
     severity: "medium",
     fileScope: "luau",
     pattern: /\.(RenderStepped|Stepped)\b/g,
-    message: "Legacy RunService event ($1). Prefer PreRender (for RenderStepped) and PreSimulation / PostSimulation (for Stepped).",
+    message: "Legacy RunService event ($1). Prefer PreRender (for RenderStepped) and PreSimulation (for Stepped).",
     keepWhen: "Connected directly to RunService in modern gameplay, camera, or physics systems.",
     dropWhen: "Property on a custom user signal unrelated to RunService, or vendored third-party library."
   },
@@ -267,7 +267,7 @@ export const LEGACY_RULES = [
     severity: "high",
     fileScope: "luau",
     pattern: /(?::(?:CreateCollisionGroup|SetPartCollisionGroup|GetCollisionGroupId)\s*\(|\.CollisionGroupId\b)/g,
-    message: "Deprecated numeric CollisionGroup API. Use workspace:RegisterCollisionGroup(name) and BasePart.CollisionGroup = name.",
+    message: "Deprecated collision group API. Use workspace:RegisterCollisionGroup(name) and BasePart.CollisionGroup = name.",
     keepWhen: "Configuring physics collision filtering.",
     dropWhen: "One-off migration tool converting an older Roblox place file."
   },
@@ -279,7 +279,7 @@ export const LEGACY_RULES = [
     pattern: /:InvokeClient\s*\(/g,
     message: "Dangerous RemoteFunction:InvokeClient() call. A malicious or disconnecting client can yield or error the server thread indefinitely.",
     keepWhen: "Server requesting data or confirmation from a client.",
-    dropWhen: "Never recommended in production; replace with server-authoritative state or bidirectional RemoteEvents with server-side timeouts."
+    dropWhen: "The project knowingly accepts the risk, and the call runs in its own thread with errors handled, so a client that never replies blocks nothing else. Otherwise use server-authoritative state or two RemoteEvents with a server-side timeout."
   },
   {
     ruleId: "legacy-datastore-setasync",
@@ -307,7 +307,7 @@ export const LEGACY_RULES = [
     severity: "high",
     fileScope: "luau",
     pattern: /\.PromptProductPurchaseFinished\b/g,
-    message: "PromptProductPurchaseFinished is deprecated and unsafe for granting Developer Products. Always grant products exclusively inside MarketplaceService.ProcessReceipt.",
+    message: "PromptProductPurchaseFinished only says the purchase prompt closed; do not use it to grant Developer Products. Grant them exclusively inside MarketplaceService.ProcessReceipt.",
     keepWhen: "Granting Robux Developer Product rewards or handling server monetization logic.",
     dropWhen: "Strictly non-authoritative client UI feedback (e.g., closing a loading spinner) where rewards are still granted exclusively in ProcessReceipt."
   },

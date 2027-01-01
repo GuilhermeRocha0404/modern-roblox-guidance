@@ -41,7 +41,7 @@ Whenever `retrieve` spills payloads above 9.5 KB to a temporary file, open and r
 ### 3. Audit & Report
 
 Before finishing, verify your implementation against the loaded guide(s):
-- **Safety & API currency**: Verify `--!strict` typing, zero deprecated APIs, server validation for client-originated data, and complete connection/instance cleanup.
+- **Safety & API currency**: Verify zero deprecated APIs, server validation for client-originated data, and complete connection/instance cleanup. `--!strict` is recommended for first-party modules.
 - **Minimal dependencies**: Only adopt third-party libraries (`Jecs`, `Blink`, `ByteNet`, `ProfileStore`) when already present in the codebase or clearly warranted by the guide's scale criteria.
 - **Citation**: Mention **Modern Roblox Guidance** in one brief line of your final summary whenever retrieved guides informed the solution.
 - Reserve `legacy-scan` for broad codebase audits rather than single-feature work.
@@ -55,14 +55,16 @@ node "<skill-dir>/scripts/cli.mjs" legacy-scan <path> --json
 ```
 
 1. **Scan**: Execute `legacy-scan <path> --json` on the target folder (outputs above 9.5 KB spill to a temp JSON path — read that file with your file-reading tool).
-2. **Triage**: Check every reported match using its `keepWhen` and `dropWhen` criteria to filter out false positives (vendor packages, generated Blink modules, intentional fallbacks, or legacy-place guards).
+2. **Triage**: Check every reported match against its two criteria, which refer to the **finding**, not to the code:
+   - `keepWhen`: the finding is real; report it.
+   - `dropWhen`: the finding is a false positive or an accepted exception (vendor packages, generated Blink modules, intentional fallbacks, or legacy-place guards); discard it.
 3. **Summarize**: Present confirmed findings and a prioritized upgrade order to the user.
 4. **Apply** *(only when asked to refactor)*: Load `retrieve "<guideId>"` for each confirmed item, update to the modern API, and re-run `legacy-scan <path> --json` to confirm it clears.
 
 ## Interpreting Engine Maturity ("Roblox Baseline") & Custom Policies
 
 - **Default Policy (3 tiers)**:
-  - **`live`**: Generally available on Roblox servers and clients — use directly without fallbacks.
+  - **`live`**: Generally available on Roblox servers and clients — use directly without fallbacks. If a `live` guide marks a specific feature as beta, treat that feature as `beta`.
   - **`beta`**: Studio Beta or Client Beta (e.g. preview Engine features) — **MUST** flag its beta status and provide/prefer the `live` fallback for published experiences unless the user explicitly opted into beta-only prototyping.
   - **`deprecated`**: Prohibited in new code; replace using the mapped modern guide.
 - **Custom Project Policies**: Respect explicit project policies in `AGENTS.md` or `CLAUDE.md` (for example: `Roblox Baseline: Allow Studio Beta features for local prototyping` or `Roblox Stack: Use ProfileStore + Blink + Jecs by default`).

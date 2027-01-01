@@ -12,14 +12,14 @@ AI coding agents frequently default to obsolete Roblox patterns from older train
 
 **Modern Roblox Guidance** solves this with:
 
-- **Ultra-light entry point:** `SKILL.md` is ~68 lines. Guides are loaded **on demand** via `search` → `retrieve`.
+- **Ultra-light entry point:** `SKILL.md` is ~70 lines. Guides are loaded **on demand** via `search` → `retrieve`.
 - **Platform-first, ecosystem-aware:** Core discipline and use-case guides teach native Roblox Engine & Luau APIs; community ecosystem recipes (**Jecs**, **Blink/ByteNet**, **ProfileStore**) live in isolated guides with clear "when to use vs. skip" criteria.
 - **3-tier "Roblox Baseline" maturity policy:**
   - `live` — Stable in production; use directly.
   - `beta` — Studio/Client Beta (e.g., upcoming Engine preview features); flagged explicitly with a `live` fallback unless the project overrides policy.
-  - `deprecated` — Prohibited in new code and caught by `legacy-scan`.
-- **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 20 legacy/security rules, returning false-positive rubrics for safe automated modernization.
-- **Objective external verification:** Every recommended Roblox API is audited against the official `API-Dump.json`, and every modern Luau code block across all 29 guides is compiled with `luau-lsp analyze` (`--!strict` against `globalTypes.d.luau`) and linted with `selene`.
+  - `deprecated` — Prohibited in new code. `legacy-scan` catches common cases, not every deprecated API.
+- **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 20 legacy/security rules, returning rubrics that say when to keep or discard each finding. Names inside quotes are not matched, except by the BodyMover rule and in config and Markdown files.
+- **Objective external verification:** Each guide's API list, the API references recognized in its text, and the property assignments in its examples are audited against the official `API-Dump.json`, and every modern Luau code block across all 29 guides is compiled with `luau-lsp analyze` (`--!strict` against `globalTypes.d.luau`) and linted with `selene`.
 
 ---
 
@@ -30,7 +30,7 @@ Everything needed to run the skill is **self-contained inside `skills/modern-rob
 ### Antigravity / Plugin
 Copy the plugin bundle (`plugin.json`, `README.md`, `policies/`, `skills/`) into a **real directory** at `~/.gemini/config/plugins/modern-roblox-guidance-plugin/` (note: on Windows, use a real directory copy rather than a directory junction/symlink so Antigravity's plugin loader discovers it), or copy `skills/modern-roblox-guidance/` into `~/.gemini/config/skills/modern-roblox-guidance/`.
 
-### Claude Code / Codex / OpenCode / Agent Skills Spec
+### Claude Code / Codex / OpenCode / Gemini CLI / Agent Skills Spec
 Install directly from GitHub via Vercel's [Agent Skills](https://github.com/vercel-labs/skills) CLI:
 ```sh
 npx skills add GuilhermeRocha0404/modern-roblox-guidance
@@ -40,6 +40,7 @@ Or copy/symlink `skills/modern-roblox-guidance/` manually into your harness's sk
 - **Claude Code:** `.claude/skills/modern-roblox-guidance/`
 - **Codex / Agent Skills:** `.agents/skills/modern-roblox-guidance/`
 - **OpenCode:** `.opencode/skills/modern-roblox-guidance/`
+- **Gemini CLI:** `.gemini/skills/modern-roblox-guidance/` or `.agents/skills/modern-roblox-guidance/`
 
 Optional global CLI binary (from repo root):
 ```sh
@@ -85,7 +86,7 @@ npm test
 # 2. Fetch latest official Roblox API-Dump.json & globalTypes.d.luau into .cache/roblox/
 npm run fetch:roblox
 
-# 3. Audit every recommended API in all 29 guides against official API-Dump.json
+# 3. Audit the APIs listed, referenced, and assigned in all 29 guides against official API-Dump.json
 npm run validate:apis
 
 # 4. Extract all modern Luau snippets and verify with luau-lsp (--!strict) + selene
