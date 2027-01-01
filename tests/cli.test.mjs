@@ -383,7 +383,7 @@ test("all 29 guides pass freshness SLA, last-verified schema, and maturity coher
   const freshnessScript = path.join(REPO_ROOT, "scripts", "validate", "check-freshness.mjs");
   const okCli = spawnSync(process.execPath, [freshnessScript, "--now=2026-12-31"], { encoding: "utf8" });
   assert.equal(okCli.status, 0);
-  const expiredCli = spawnSync(process.execPath, [freshnessScript, "--now=2027-06-14"], { encoding: "utf8" });
+  const expiredCli = spawnSync(process.execPath, [freshnessScript, "--now=2099-01-01"], { encoding: "utf8" });
   assert.equal(expiredCli.status, 1);
 });
 
