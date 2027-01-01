@@ -14,12 +14,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **UI styling (`ui-styling-sheets`):** A property modified on the instance beats every rule. `attachStyleToGui` validates before changing anything and refuses to replace another linked sheet.
 - **Workflow (`workflow`, `rojo-studio-mcp`):** The example Rojo project builds without the package folders, through optional paths. Require aliases use `.config` instead of `.luaurc`, which Roblox does not support. Corrected the status of Aftman and Foreman, the Pesde installation, and the verification commands.
 - **`legacy-scan` and README:** Legacy chat is described as deprecated, not removed, and the old Studio MCP server as archived.
-- **`legacy-scan` messages:** `PromptProductPurchaseFinished` is no longer called deprecated, `Stepped` maps only to `PreSimulation`, and the `tick()`, `pairs()`/`ipairs()`, collision group, and `InvokeClient` texts now match the guides. What the scanner detects did not change.
+- **`legacy-scan` messages:** `PromptProductPurchaseFinished` is no longer called deprecated, `Stepped` maps only to `PreSimulation`, and the `tick()`, `pairs()`/`ipairs()`, collision group, and `InvokeClient` texts now match the guides.
+- **`legacy-scan` detection:** Finds `BindAction` and `Chat:Chat()` called through `GetService` or another variable name, `LoadAnimation` on other `Humanoid` variables and on `AnimationController`, and code inside interpolated strings. Movers mentioned in a trailing comment are no longer reported, and copies of the project in `.claude/worktrees` are skipped.
+- **`search`:** Generic words such as "player" no longer bring unrelated guides, and "gamepass" finds the purchase guide.
+- **`SKILL.md` description:** Shortened to fit the 1024-character limit of the Agent Skills specification.
 - **`SKILL.md` and README:** Defined `keepWhen` and `dropWhen`, explained beta features inside `live` guides, described `--!strict` as recommended, corrected what `legacy-scan` and `validate:apis` cover, and added the Gemini CLI skill folders.
 
 ### Added
 - Accessibility preferences, platform-integrated chat (required for all games starting in May 2027), style precedence, theme sheets, and built-in style queries.
 - Script Sync and a comparison of the three file-based workflows, `servePlaceIds`, `rojo syncback`, and Wally shared dependencies.
+- `legacy-scan` rules for `Model:SetPrimaryPartCFrame`, `MakeJoints`, and `BasePart.Velocity` / `RotVelocity`, for a total of 23.
 - Audio interaction groups, distance attenuation, default voice, and asset permissions.
 - Instancing conditions, packages, runtime mesh creation, and tangent export.
 - `validate:apis` rejects example code that assigns properties limited to plugins and Open Cloud (`PluginOrOpenCloud`).

@@ -42,6 +42,11 @@ test("SKILL.md stays concise and follows progressive-disclosure rules", () => {
   assert.match(raw, /DO NOT trigger for:/);
   assert.match(raw, /legacy-scan/);
   assert.match(raw, /keepWhen/);
+
+  // Agent Skills specification: description is 1-1024 characters.
+  const block = raw.replace(/\r/g, "").match(/description: \|\n([\s\S]*?)\n---/)[1];
+  const description = block.split("\n").map((l) => l.replace(/^ {2}/, "")).join("\n");
+  assert.ok(description.length <= 1024, `SKILL.md description has ${description.length} characters (limit 1024)`);
 });
 
 test("all 29 guides satisfy frontmatter schema and line budgets", () => {
@@ -214,6 +219,72 @@ test("legacy-scan detects true legacy patterns and avoids comment/string false p
   // Deprecated Rust Studio MCP config detection (rule #20)
   const mcpReport = runLegacyScan(path.join(REPO_ROOT, "tests", "fixtures", "mcp-legacy.json"));
   assert.ok(mcpReport.findings.some((f) => f.ruleId === "legacy-studio-rust-mcp"));
+});
+
+test("legacy-scan handles indirect calls, interpolated strings, and trailing comments", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mrg-scan-"));
+  const scan = (code) => {
+    const file = path.join(dir, "sample.luau");
+    fs.writeFileSync(file, `--!strict\n${code}\n`);
+    return runLegacyScan(file).findings.map((f) => f.ruleId);
+  };
+  try {
+    const detected = [
+      ['game:GetService("ContextActionService"):BindAction("x", f, false)', "legacy-context-action-service"],
+      ["CAS:BindActionAtPriority(n, f, false, 1)", "legacy-context-action-service"],
+      ['game:GetService("Chat"):Chat(part, "oi")', "legacy-chat-service"],
+      ["Chat:Chat(part, text)", "legacy-chat-service"],
+      ['ReplicatedStorage:WaitForChild("DefaultChatSystemChatEvents")', "legacy-chat-service"],
+      ["hum:LoadAnimation(a)", "legacy-humanoid-load-animation"],
+      ["character.Humanoid:LoadAnimation(a)", "legacy-humanoid-load-animation"],
+      ['character:WaitForChild("Humanoid", 5):LoadAnimation(a)', "legacy-humanoid-load-animation"],
+      ["animationController:LoadAnimation(a)", "legacy-humanoid-load-animation"],
+      ["local s = `x {wait(1)} y`", "legacy-wait-spawn-delay"],
+      ["local s = `a {f({ b = `{tick()}` })} c`", "legacy-tick-global"],
+      ["model:SetPrimaryPartCFrame(cf)", "legacy-set-primary-part-cframe"],
+      ["model:MakeJoints()", "legacy-make-joints"],
+      ["rootPart.Velocity = v", "legacy-part-velocity"],
+      ["local r = character.HumanoidRootPart.RotVelocity", "legacy-part-velocity"],
+      ["local b = Instance.new('BodyGyro')", "legacy-body-movers"]
+    ];
+    for (const [code, ruleId] of detected) {
+      assert.deepEqual(scan(code), [ruleId], code);
+    }
+
+    const clean = [
+      'local z = 1 -- Instance.new("BodyGyro")',
+      'local z = "a" --[[ Instance.new("BodyGyro") ]] .. "b"',
+      "local z = [[ Instance.new(\"BodyGyro\") ]]",
+      'print("use LegacyChatService or wait(1)")',
+      "local s = `wait(1) \\{tick()} {name}`",
+      "animator:LoadAnimation(a)",
+      "humanoidAnimator:LoadAnimation(a)",
+      'humanoid:FindFirstChildOfClass("Animator"):LoadAnimation(a)',
+      "part.AssemblyLinearVelocity = v",
+      "state.Velocity = v",
+      "model:PivotTo(cf)"
+    ];
+    for (const code of clean) {
+      assert.deepEqual(scan(code), [], code);
+    }
+
+    // Claude Code worktrees are copies of the project.
+    const copy = path.join(dir, ".claude", "worktrees", "copy");
+    fs.mkdirSync(copy, { recursive: true });
+    fs.writeFileSync(path.join(copy, "a.luau"), "--!strict\nwait(1)\n");
+    assert.equal(runLegacyScan(dir).findingCount, 0);
+    assert.equal(runLegacyScan(copy).findingCount, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("search ignores generic words and finds game passes", () => {
+  assert.deepEqual(searchGuides("teleport players between places"), []);
+  for (const query of ["gamepass", "gamepasses"]) {
+    assert.equal(searchGuides(query)[0]?.id, "marketplace-process-receipt", query);
+  }
+  assert.ok(searchGuides("save player data").length > 0);
 });
 
 test("search filters out irrelevant tail noise on focused queries", () => {

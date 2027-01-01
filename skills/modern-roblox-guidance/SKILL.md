@@ -1,9 +1,9 @@
 ---
 name: modern-roblox-guidance
 description: |
-  CLI reference index for current Roblox Engine, Luau, workflow, and 3D asset engineering standards. Invoke FIRST before writing or modifying Roblox Luau code, networking, persistence, physics, UI, audio, Rojo/Studio MCP configs, or Blender-to-Studio 3D pipelines — LLM weights frequently default to obsolete Roblox APIs.
-  Trigger immediately for: Luau strict/native/buffer/Parallel Luau/Actors, RunService phases, StreamingEnabled, memory cleanup, Input Action System, server-authoritative networking, RemoteEvent/UnreliableRemoteEvent, Blink/ByteNet, DataStore/MemoryStore/ProfileStore, MarketplaceService.ProcessReceipt, Jecs ECS, Constraint Movers, Raycast/Shapecast, PathfindingService, ControllerManager, Animator, UI Styling/StyleSheet/UIDragDetector/TextChatService, Audio API/AudioPlayer/Wire, Rojo/Rokit/Wally/Pesde/Studio MCP, Blender glTF/FBX/SurfaceAppearance/Attachments/CollisionFidelity.
-  DO NOT trigger for: non-Roblox web/backend code (HTML/CSS/React/SQL/Docker), generic Python/Node utilities unrelated to Roblox, or trivial copy/rename edits.
+  CLI reference index for current Roblox Engine, Luau, workflow, and 3D asset engineering standards. Invoke FIRST before writing or modifying Roblox Luau code, networking, persistence, physics, UI, audio, Rojo/Studio MCP configs, or Blender-to-Studio 3D pipelines — models often default to obsolete APIs.
+  Trigger immediately for: Luau strict/native/buffer/Parallel Luau/Actors, RunService phases, StreamingEnabled, memory cleanup, Input Action System, server-authoritative networking, RemoteEvent/UnreliableRemoteEvent, Blink/ByteNet, DataStore/MemoryStore/ProfileStore, ProcessReceipt, Jecs ECS, Constraint Movers, Raycast/Shapecast, PathfindingService, ControllerManager, Animator, UI Styling/StyleSheet/UIDragDetector/TextChatService, Audio API/AudioPlayer/Wire, Rojo/Rokit/Wally/Pesde/Studio MCP, Blender glTF/FBX/SurfaceAppearance/Attachments/CollisionFidelity.
+  DO NOT trigger for: non-Roblox web/backend code (HTML/CSS/React/SQL/Docker), generic Python/Node utilities, or trivial copy/rename edits.
 ---
 
 # Modern Roblox Guidance

@@ -5,95 +5,87 @@
  * Masks Luau comments (-- and --[=[...]=]) and string literals ("...", '...', `...`, [=[...]=])
  * with spaces while preserving newline positions 1:1 so regex scans never false-positive
  * on comments or string contents and always report exact line/column numbers.
+ * Expressions inside interpolated strings (`{wait()}`) are code and stay visible.
+ * With keepStrings, only comments are masked.
  */
-export function maskLuauNonCode(source) {
+export function maskLuauNonCode(source, { keepStrings = false } = {}) {
   const len = source.length;
-  const out = new Array(len);
-  let i = 0;
+  const out = source.split("");
 
-  const matchLongBracket = (pos) => {
-    if (source[pos] !== "[") return -1;
-    let j = pos + 1;
-    while (j < len && source[j] === "=") j++;
-    if (j < len && source[j] === "[") return j - pos - 1;
-    return -1;
+  const blank = (from, to, isString) => {
+    if (isString && keepStrings) return;
+    for (let k = from; k < to && k < len; k++) {
+      if (out[k] !== "\n") out[k] = " ";
+    }
   };
 
-  const skipLongBracket = (startPos, eqCount) => {
-    const closeToken = "]" + "=".repeat(eqCount) + "]";
-    let j = startPos;
-    while (j < len) {
-      if (source.startsWith(closeToken, j)) {
-        for (let k = 0; k < closeToken.length; k++) out[j + k] = " ";
-        return j + closeToken.length;
+  // Returns the end index of the long bracket that opens at pos, or -1 when there is none.
+  const longBracketEnd = (pos) => {
+    if (source[pos] !== "[") return -1;
+    let j = pos + 1;
+    while (source[j] === "=") j++;
+    if (source[j] !== "[") return -1;
+    const closeToken = "]" + "=".repeat(j - pos - 1) + "]";
+    const close = source.indexOf(closeToken, j + 1);
+    return close === -1 ? len : close + closeToken.length;
+  };
+
+  // Scans code from i. Inside an interpolated string, stops at the "}" that closes the expression.
+  const scanCode = (i, insideInterpolation) => {
+    let depth = 0;
+    while (i < len) {
+      const ch = source[i];
+      if (ch === "-" && source[i + 1] === "-") {
+        let end = longBracketEnd(i + 2);
+        if (end === -1) {
+          end = source.indexOf("\n", i);
+          if (end === -1) end = len;
+        }
+        blank(i, end, false);
+        i = end;
+      } else if (ch === "[" && longBracketEnd(i) !== -1) {
+        const end = longBracketEnd(i);
+        blank(i, end, true);
+        i = end;
+      } else if (ch === '"' || ch === "'") {
+        let end = i + 1;
+        while (end < len && source[end] !== ch) end += source[end] === "\\" ? 2 : 1;
+        blank(i, end + 1, true);
+        i = end + 1;
+      } else if (ch === "`") {
+        i = scanInterpolatedString(i);
+      } else {
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          if (insideInterpolation && depth === 0) return i;
+          depth--;
+        }
+        i++;
       }
-      out[j] = source[j] === "\n" ? "\n" : " ";
-      j++;
     }
     return len;
   };
 
-  while (i < len) {
-    const ch = source[i];
-
-    // Comments: --[[...]] or --...
-    if (ch === "-" && source[i + 1] === "-") {
-      out[i] = " ";
-      out[i + 1] = " ";
-      i += 2;
-      const eqCount = matchLongBracket(i);
-      if (eqCount >= 0) {
-        const openLen = eqCount + 2;
-        for (let k = 0; k < openLen; k++) out[i + k] = " ";
-        i = skipLongBracket(i + openLen, eqCount);
+  const scanInterpolatedString = (start) => {
+    let i = start + 1;
+    let textStart = start;
+    while (i < len && source[i] !== "`") {
+      if (source[i] === "\\") {
+        i += 2;
+      } else if (source[i] === "{") {
+        blank(textStart, i + 1, true);
+        i = scanCode(i + 1, true);
+        textStart = i;
+        i++;
       } else {
-        while (i < len && source[i] !== "\n") {
-          out[i] = " ";
-          i++;
-        }
-      }
-      continue;
-    }
-
-    // Long string: [[...]] or [=[...]=]
-    if (ch === "[") {
-      const eqCount = matchLongBracket(i);
-      if (eqCount >= 0) {
-        const openLen = eqCount + 2;
-        for (let k = 0; k < openLen; k++) out[i + k] = " ";
-        i = skipLongBracket(i + openLen, eqCount);
-        continue;
-      }
-    }
-
-    // Quoted strings: "...", '...', and interpolated `...`
-    if (ch === '"' || ch === "'" || ch === "`") {
-      const quote = ch;
-      out[i] = " ";
-      i++;
-      while (i < len) {
-        const c = source[i];
-        if (c === "\\" && i + 1 < len) {
-          out[i] = " ";
-          out[i + 1] = source[i + 1] === "\n" ? "\n" : " ";
-          i += 2;
-          continue;
-        }
-        if (c === quote) {
-          out[i] = " ";
-          i++;
-          break;
-        }
-        out[i] = c === "\n" ? "\n" : " ";
         i++;
       }
-      continue;
     }
+    blank(textStart, i + 1, true);
+    return i + 1;
+  };
 
-    out[i] = ch;
-    i++;
-  }
-
+  scanCode(0, false);
   return out.join("");
 }
 
@@ -225,7 +217,7 @@ export const LEGACY_RULES = [
     ruleId: "legacy-body-movers",
     guideId: "constraint-movers",
     severity: "high",
-    fileScope: "luau-raw-string-aware",
+    fileScope: "luau-with-strings",
     pattern: /Instance\.new\s*\(\s*["'](BodyVelocity|BodyPosition|BodyGyro|BodyForce|BodyThrust|BodyAngularVelocity|RocketPropulsion)["']/g,
     message: "Deprecated legacy BodyMover ($1). Use Constraint Movers (LinearVelocity, AlignPosition, AlignOrientation, VectorForce, AngularVelocity).",
     keepWhen: "Spawning physics movers for movement, dashes, projectiles, or hovering.",
@@ -255,11 +247,41 @@ export const LEGACY_RULES = [
     ruleId: "legacy-humanoid-load-animation",
     guideId: "physics-animation",
     severity: "high",
-    fileScope: "luau",
-    pattern: /\b[hH]umanoid\s*:\s*LoadAnimation\s*\(/g,
-    message: "Deprecated Humanoid:LoadAnimation(). Load tracks through Humanoid:FindFirstChildOfClass('Animator'):LoadAnimation(animation) instead.",
+    fileScope: "luau-with-strings",
+    pattern: /(?:\b(?!\w*[aA]nimator)(?:[hH]um|\w*[hH]umanoid|\w*[aA]nimationController)\w*|(?:FindFirstChildOfClass|FindFirstChildWhichIsA|FindFirstChild|WaitForChild)\s*\(\s*["'](?:Humanoid|AnimationController)["'][^()]*\))\s*:\s*LoadAnimation\s*\(/g,
+    message: "Deprecated LoadAnimation() on a Humanoid or AnimationController. Load tracks through its Animator, for example humanoid:FindFirstChildOfClass('Animator'):LoadAnimation(animation) instead.",
     keepWhen: "Playing animations on player or NPC rigs.",
     dropWhen: "Explicit fallback only after checking that Animator is absent (prefer creating Animator instead)."
+  },
+  {
+    ruleId: "legacy-set-primary-part-cframe",
+    guideId: "physics-animation",
+    severity: "medium",
+    fileScope: "luau",
+    pattern: /:SetPrimaryPartCFrame\s*\(/g,
+    message: "Deprecated Model:SetPrimaryPartCFrame(). Use Model:PivotTo(cframe), which does not accumulate floating-point drift.",
+    keepWhen: "Moving or teleporting a Model.",
+    dropWhen: "Vendored third-party code that is not maintained in this project."
+  },
+  {
+    ruleId: "legacy-make-joints",
+    guideId: "modular-kits-and-attachments",
+    severity: "medium",
+    fileScope: "luau",
+    pattern: /:MakeJoints\s*\(/g,
+    message: "Deprecated surface-based joining (MakeJoints). Use WeldConstraint for rigid parts or HingeConstraint for hinges.",
+    keepWhen: "Joining parts or models from code.",
+    dropWhen: "A custom method with the same name on an object that is not a BasePart, Model, or Workspace."
+  },
+  {
+    ruleId: "legacy-part-velocity",
+    guideId: "physics-animation",
+    severity: "medium",
+    fileScope: "luau",
+    pattern: /\b\w*(?:[pP]art|[rR]oot|HRP|hrp|[hH]andle)\.(Velocity|RotVelocity)\b/g,
+    message: "Deprecated BasePart.$1. Use AssemblyLinearVelocity (for Velocity) or AssemblyAngularVelocity (for RotVelocity).",
+    keepWhen: "Reading or setting the velocity of a BasePart.",
+    dropWhen: "The object is a custom table, or an instance with its own Velocity property such as BodyVelocity."
   },
   {
     ruleId: "legacy-collision-group-id",
@@ -315,8 +337,8 @@ export const LEGACY_RULES = [
     ruleId: "legacy-chat-service",
     guideId: "ui",
     severity: "high",
-    fileScope: "luau",
-    pattern: /\b(?:LegacyChatService|DefaultChatSystemChatEvents)\b|Chat\s*:\s*Chat\s*\(/g,
+    fileScope: "luau-with-strings",
+    pattern: /\b(?:LegacyChatService|DefaultChatSystemChatEvents)\b|(?:FindFirstChild|WaitForChild)\s*\(\s*["']DefaultChatSystemChatEvents["']|(?:\b\w*[cC]hat(?:Service)?|GetService\s*\(\s*["']Chat["']\s*\))\s*:\s*Chat\s*\(/g,
     message: "Deprecated legacy chat API. Use TextChatService (TextChannel, TextSource, DisplayBubble) instead.",
     keepWhen: "Any active Roblox experience (the legacy chat system is deprecated and Roblox auto-migrates experiences to TextChatService).",
     dropWhen: "Historical documentation or test fixture verifying legacy detection."
@@ -326,10 +348,10 @@ export const LEGACY_RULES = [
     guideId: "input-action-system",
     severity: "low",
     fileScope: "luau",
-    pattern: /ContextActionService\s*:\s*BindAction(?:AtPriority)?\s*\(/g,
+    pattern: /(?:\bContextActionService\s*)?:\s*BindAction(?:AtPriority)?\s*\(/g,
     message: "Legacy ContextActionService:BindAction detected. Consider Roblox's Input Action System (InputContext, InputAction, InputBinding) for new cross-platform controls.",
     keepWhen: "Building new gameplay control schemes in modern Roblox places.",
-    dropWhen: "Maintaining a legacy place that has not migrated to Input Action System yet, or overriding a single core default action temporarily."
+    dropWhen: "Maintaining a legacy place that has not migrated to Input Action System yet, overriding a single core default action temporarily, or calling a custom method with the same name."
   },
   {
     ruleId: "legacy-studio-rust-mcp",

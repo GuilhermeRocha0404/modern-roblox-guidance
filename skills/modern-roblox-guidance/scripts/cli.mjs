@@ -36,6 +36,8 @@ const SYNONYMS = {
   robux: ["marketplace", "processreceipt", "monetization", "purchase", "product"],
   monetize: ["marketplace", "processreceipt", "purchase", "gamepass"],
   monetization: ["marketplace", "processreceipt", "purchase", "gamepass"],
+  gamepass: ["marketplace", "purchase", "monetization"],
+  gamepasses: ["marketplace", "purchase", "monetization"],
   purchase: ["marketplace", "processreceipt", "idempotent", "receipt"],
   receipt: ["marketplace", "processreceipt"],
   dash: ["constraint", "movers", "linearvelocity", "physics", "impulse"],
@@ -76,7 +78,7 @@ const SYNONYMS = {
   sprint: ["input", "inputaction", "inputcontext"],
   css: ["stylesheet", "stylerule", "stylelink", "ui", "styling"],
   theme: ["stylesheet", "stylerule", "stylederive", "ui"],
-  slider: ["uiddragdetector", "uidragdetector", "ui"],
+  slider: ["uidragdetector", "ui"],
   drag: ["uidragdetector", "ui"],
   chat: ["textchatservice", "ui"],
   sound: ["audio", "audioplayer", "audioemitter", "wire"],
@@ -106,6 +108,12 @@ const SYNONYMS = {
   heartbeat: ["engine-core", "runservice", "postsimulation", "presimulation"],
   renderstepped: ["engine-core", "runservice", "prerender"]
 };
+
+// Words found in almost any Roblox query. Alone they say nothing about which guide fits.
+const GENERIC_TOKENS = new Set([
+  "roblox", "game", "games", "player", "players", "place", "places", "between",
+  "the", "and", "for", "with", "from", "how", "to", "in", "on", "of", "my"
+]);
 
 export function parseFrontmatter(content) {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -204,8 +212,10 @@ export function searchGuides(query, options = {}) {
   const queryLower = query.trim().toLowerCase();
   if (!queryLower) return [];
 
-  const baseTokens = tokenize(query);
-  if (baseTokens.length === 0) return [];
+  const allTokens = tokenize(query);
+  if (allTokens.length === 0) return [];
+  const specificTokens = allTokens.filter((t) => !GENERIC_TOKENS.has(t));
+  const baseTokens = specificTokens.length > 0 ? specificTokens : allTokens;
 
   const expandedTokens = new Set(baseTokens);
   for (const tok of baseTokens) {
@@ -243,7 +253,7 @@ export function searchGuides(query, options = {}) {
       directHits += 3;
     }
     for (const api of apiLowerList) {
-      if (queryLower.includes(api) && api.length >= 4) {
+      if (queryLower.includes(api) && api.length >= 4 && !(GENERIC_TOKENS.has(api) && specificTokens.length > 0)) {
         score += 18;
         directHits += 2;
       }
@@ -378,6 +388,8 @@ function walkFiles(targetPath) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       if (IGNORED_DIRS.has(entry.name)) continue;
+      // Claude Code keeps full copies of the project here, which would repeat every finding.
+      if (entry.name === "worktrees" && path.basename(dir) === ".claude") continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         stack.push(full);
@@ -418,6 +430,7 @@ export function runLegacyScan(targetPath) {
     const raw = fs.readFileSync(filePath, "utf8");
     const rawLines = raw.split(/\r?\n/);
     const masked = isLuau ? maskLuauNonCode(raw) : raw;
+    const withStrings = isLuau ? maskLuauNonCode(raw, { keepStrings: true }) : raw;
     const relFile = path.relative(process.cwd(), filePath).replace(/\\/g, "/");
 
     for (const rule of LEGACY_RULES) {
@@ -443,19 +456,13 @@ export function runLegacyScan(targetPath) {
         continue;
       }
 
-      const scanText = rule.fileScope === "luau-raw-string-aware" ? raw : masked;
+      const scanText = rule.fileScope === "luau-with-strings" ? withStrings : masked;
       const re = new RegExp(rule.pattern.source, rule.pattern.flags);
       const seenRuleLines = new Set();
       let m;
       while ((m = re.exec(scanText)) !== null) {
-        // For raw-string-aware rules, still skip matches inside Luau comments
-        if (rule.fileScope === "luau-raw-string-aware" && isLuau) {
-          const { line } = getLineCol(raw, m.index);
-          const rawLine = rawLines[line - 1] || "";
-          const maskedLine = masked.split(/\r?\n/)[line - 1] || "";
-          // If the entire line was masked out as a comment (starts with --), skip
-          if (rawLine.trimStart().startsWith("--") && maskedLine.trim() === "") continue;
-        }
+        // Rules that can see strings must still start in code, not inside a string
+        if (masked[m.index] !== raw[m.index]) continue;
         const { line, column } = getLineCol(raw, m.index);
         // Deduplicate multiple hits of the same rule on the same line (e.g. ProfileService:LoadProfileAsync)
         if (seenRuleLines.has(line)) continue;

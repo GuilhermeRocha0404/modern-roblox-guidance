@@ -18,7 +18,7 @@ AI coding agents frequently default to obsolete Roblox patterns from older train
   - `live` — Stable in production; use directly.
   - `beta` — Studio/Client Beta (e.g., upcoming Engine preview features); flagged explicitly with a `live` fallback unless the project overrides policy.
   - `deprecated` — Prohibited in new code. `legacy-scan` catches common cases, not every deprecated API.
-- **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 20 legacy/security rules, returning rubrics that say when to keep or discard each finding. Names inside quotes are not matched, except by the BodyMover rule and in config and Markdown files.
+- **Deterministic `legacy-scan` with `keepWhen` / `dropWhen`:** Masks Luau comments and string literals lexically before scanning 23 legacy/security rules, returning rubrics that say when to keep or discard each finding. Names inside quotes are matched only where a rule needs them, such as `Instance.new("BodyVelocity")`.
 - **Objective external verification:** Each guide's API list, the API references recognized in its text, and the property assignments in its examples are audited against the official `API-Dump.json`, and every modern Luau code block across all 29 guides is compiled with `luau-lsp analyze` (`--!strict` against `globalTypes.d.luau`) and linted with `selene`.
 
 ---
