@@ -101,7 +101,7 @@ npm run validate:drift
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
 
-## Public API & SemVer Contract (`v1.1.4`)
+## Public API & SemVer Contract (`v1.1.5`)
 
 Following [Semantic Versioning](https://semver.org/), the `1.x` series guarantees backward compatibility for:
 - **CLI subcommands & flags:** `search` (`--limit`, `--category`/`-c`), `retrieve` (`--inline`), `list` (`--categories`, `--category`/`-c`), `legacy-scan` (`--json`, `--inline`, `--fail-on-findings`), and `--version` / `-v`.

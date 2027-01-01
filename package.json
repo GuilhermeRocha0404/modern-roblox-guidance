@@ -1,6 +1,6 @@
 {
   "name": "modern-roblox-guidance",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Progressive-disclosure technical guidance, CLI retrieval, and deterministic legacy scanner for modern Roblox and Luau development.",
   "type": "module",
   "license": "MIT",

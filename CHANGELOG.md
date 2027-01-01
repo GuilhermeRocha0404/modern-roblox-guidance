@@ -4,7 +4,7 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.5] - 2027-01-01
 
 ### Fixed
 - **Audio (`audio`, `spatial-audio-graph`):** `SoundService.DefaultListenerLocation` is set in Studio, not from game scripts. The manual 3D listener feeds `SfxBus`, so the Master and SFX volumes also cover 3D sound and there is one `AudioDeviceOutput`. `startCameraListener` can be called again with another target, and `playSpatialOneShot` takes a `maxDuration` and always cleans up.
@@ -28,7 +28,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audio interaction groups, distance attenuation, default voice, and asset permissions.
 - Instancing conditions, packages, runtime mesh creation, and tangent export.
 - `validate:apis` rejects example code that assigns properties limited to plugins and Open Cloud (`PluginOrOpenCloud`).
-
 - Tests for `validate:drift`, and a monthly CI report of official reference pages that changed since each guide was verified.
 
 ### Changed
