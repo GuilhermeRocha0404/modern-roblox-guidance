@@ -38,6 +38,13 @@ function getSecurity(sec) {
   return { read: "None", write: "None" };
 }
 
+// Newer API dumps report Studio-only writes as a capability while Security.Write stays "None".
+function needsPluginCapability(member) {
+  const capabilities = member.Capabilities;
+  const write = Array.isArray(capabilities) ? capabilities : (capabilities?.Write ?? []);
+  return write.includes("PluginOrOpenCloud");
+}
+
 export function isLegacyLineOrCell(line, matchIndex) {
   if (/\b(legacy|deprecated|avoid|never|replace|instead of|don't use|do not use|do not call|do not set|do not rely|obsolete|removed|banned|anti-pattern|migrated from|formerly|read-only|pluginsecurity|notscriptable)\b/i.test(line)) {
     return true;
@@ -234,6 +241,10 @@ function main() {
               }
               if (RESTRICTED_SECURITIES.has(sec.write) || (sec.write === "PluginSecurity" && guide.category !== "workflow")) {
                 errors.push(`[${guide.category}/${guide.id}] (code body:${lineNo}) Assignment to ${sec.write} property: ${inferredClass}.${propName}`);
+              }
+              // Code only: prose often tells the reader to set these properties in Studio.
+              if (needsPluginCapability(m) && guide.category !== "workflow") {
+                errors.push(`[${guide.category}/${guide.id}] (code body:${lineNo}) Assignment to PluginOrOpenCloud property: ${inferredClass}.${propName}`);
               }
             }
           }
