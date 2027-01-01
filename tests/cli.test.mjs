@@ -268,6 +268,22 @@ test("legacy-scan handles indirect calls, interpolated strings, and trailing com
       assert.deepEqual(scan(code), [], code);
     }
 
+    // --!strict is the default of this skill; weaker modes are reported, .config.luau is exempt.
+    const strictHits = (name, code) => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, code);
+      const findings = runLegacyScan(file).findings;
+      fs.rmSync(file);
+      return findings.map((f) => `${f.ruleId}:${f.line}`);
+    };
+    assert.deepEqual(strictHits("a.luau", "--!strict\nreturn {}\n"), []);
+    assert.deepEqual(strictHits("a.luau", "--!native\n--!strict\nreturn {}\n"), []);
+    assert.deepEqual(strictHits("a.luau", "return {}\n"), ["legacy-missing-strict:1"]);
+    assert.deepEqual(strictHits("a.luau", "--!nocheck\nreturn {}\n"), ["legacy-missing-strict:1"]);
+    assert.deepEqual(strictHits("a.luau", "--!native\n--!nonstrict\nreturn {}\n"), ["legacy-missing-strict:2"]);
+    assert.deepEqual(strictHits(".config.luau", "return {}\n"), []);
+    assert.deepEqual(strictHits("my.config.luau", "return {}\n"), ["legacy-missing-strict:1"]);
+
     // Claude Code worktrees are copies of the project.
     const copy = path.join(dir, ".claude", "worktrees", "copy");
     fs.mkdirSync(copy, { recursive: true });

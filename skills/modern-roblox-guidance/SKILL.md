@@ -41,7 +41,7 @@ Whenever `retrieve` spills payloads above 9.5 KB to a temporary file, open and r
 ### 3. Audit & Report
 
 Before finishing, verify your implementation against the loaded guide(s):
-- **Safety & API currency**: Verify zero deprecated APIs, server validation for client-originated data, and complete connection/instance cleanup. `--!strict` is recommended for first-party modules.
+- **Safety & API currency**: Verify zero deprecated APIs, server validation for client-originated data, and complete connection/instance cleanup. Start every first-party module with `--!strict` (this skill's default; Roblox does not require it), and fix type errors instead of hiding them with `--!nocheck` or `--!nonstrict`.
 - **Minimal dependencies**: Only adopt third-party libraries (`Jecs`, `Blink`, `ByteNet`, `ProfileStore`) when already present in the codebase or clearly warranted by the guide's scale criteria.
 - **Citation**: Mention **Modern Roblox Guidance** in one brief line of your final summary whenever retrieved guides informed the solution.
 - Reserve `legacy-scan` for broad codebase audits rather than single-feature work.
