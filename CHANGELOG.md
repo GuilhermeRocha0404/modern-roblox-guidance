@@ -4,6 +4,29 @@ All notable changes to **Modern Roblox Guidance** will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Audio (`audio`, `spatial-audio-graph`):** `SoundService.DefaultListenerLocation` is set in Studio, not from game scripts. The manual 3D listener feeds `SfxBus`, so the Master and SFX volumes also cover 3D sound and there is one `AudioDeviceOutput`. `startCameraListener` can be called again with another target, and `playSpatialOneShot` takes a `maxDuration` and always cleans up.
+- **PBR (`surface-appearance-pbr`):** A slow, older request can no longer replace a newer look; the helper returns `"applied"`, `"failed"`, `"superseded"`, or `"removed"`. Marked `AlphaMode.Opaque` as beta and corrected texture sizes, which now follow the object's size in studs.
+- **3D assets (`assets-3d`, `modular-kits-and-attachments`):** Corrected the scale workflow (1 Blender unit = 1 stud) and how multi-material glTF files are split. `_Att` conversion must be checked in the Importer, because some specifications limit it to meshes with caging data. Repeating `weldModelToPrimary` no longer duplicates welds when the `PrimaryPart` changes.
+- **UI (`ui`):** Legacy chat is described as deprecated, with Roblox's dates. Corrected what each `ScreenInsets` value avoids and when `ResetOnSpawn = false` works. The slider keeps its value on resize, rejects invalid numbers, and has an `onCommitted` callback.
+- **UI styling (`ui-styling-sheets`):** A property modified on the instance beats every rule. `attachStyleToGui` validates before changing anything and refuses to replace another linked sheet.
+- **Workflow (`workflow`, `rojo-studio-mcp`):** The example Rojo project builds without the package folders, through optional paths. Require aliases use `.config` instead of `.luaurc`, which Roblox does not support. Corrected the status of Aftman and Foreman, the Pesde installation, and the verification commands.
+- **`legacy-scan` and README:** Legacy chat is described as deprecated, not removed, and the old Studio MCP server as archived.
+
+### Added
+- Accessibility preferences, platform-integrated chat (required for all games starting in May 2027), style precedence, theme sheets, and built-in style queries.
+- Script Sync and a comparison of the three file-based workflows, `servePlaceIds`, `rojo syncback`, and Wally shared dependencies.
+- Audio interaction groups, distance attenuation, default voice, and asset permissions.
+- Instancing conditions, packages, runtime mesh creation, and tangent export.
+- `validate:apis` rejects example code that assigns properties limited to plugins and Open Cloud (`PluginOrOpenCloud`).
+
+### Changed
+- Statements without an official source in these nine guides were removed or marked as *Recommendation*.
+- The freshness test no longer depends on how old the guides are.
+- **Audit status:** The nine 3D asset, audio, UI, and workflow guides completed the full source audit with an independent review, so all 29 guides are now audited. Examples are not tested in Roblox Studio.
+
 ## [1.1.4] - 2026-12-31
 
 ### Fixed
