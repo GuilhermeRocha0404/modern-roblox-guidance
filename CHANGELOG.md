@@ -29,7 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Instancing conditions, packages, runtime mesh creation, and tangent export.
 - `validate:apis` rejects example code that assigns properties limited to plugins and Open Cloud (`PluginOrOpenCloud`).
 
+- Tests for `validate:drift`, and a monthly CI report of official reference pages that changed since each guide was verified.
+
 ### Changed
+- `validate:drift` sends its requests in parallel, lists only guides with changes, and no longer reports APIs that a guide cites only as sources or as old code.
 - Statements without an official source in these nine guides were removed or marked as *Recommendation*.
 - The freshness test no longer depends on how old the guides are.
 - **Audit status:** The nine 3D asset, audio, UI, and workflow guides completed the full source audit with an independent review, so all 29 guides are now audited. Examples are not tested in Roblox Studio.

@@ -28,12 +28,41 @@ function getToken() {
   }
 }
 
-const TOKEN = getToken();
+let token;
+
+// Runs fn over items with a few requests at a time and returns the results in order.
+export async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+// Retries dropped connections and server errors, which would otherwise discard the whole report.
+export async function fetchWithRetry(url, options = {}, { attempts = 4, delayMs = 500 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt === attempts;
+    try {
+      const res = await fetch(url, options);
+      if (res.status < 500 || last) return res;
+    } catch (err) {
+      if (last) throw new Error(`${err.message} after ${attempts} attempts: ${url}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** (attempt - 1)));
+  }
+}
 
 async function gh(pathAndQuery) {
+  token ??= getToken() ?? "";
   const headers = { "User-Agent": "modern-roblox-guidance-drift/1.0", Accept: "application/vnd.github+json" };
-  if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
-  const res = await fetch(`https://api.github.com/repos/${REPO}/${pathAndQuery}`, { headers });
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetchWithRetry(`https://api.github.com/repos/${REPO}/${pathAndQuery}`, { headers });
   if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate limit/forbidden (${res.status})`);
   return res;
 }
@@ -45,7 +74,7 @@ export function apiToPageName(api) {
   return { name: parts[0], kinds: KINDS };
 }
 
-async function latestChange(kinds, name, sinceIso) {
+export async function latestChange(kinds, name, sinceIso) {
   for (const kind of kinds) {
     const file = `${REF_ROOT}/${kind}/${name}.yaml`;
     const res = await gh(`commits?path=${encodeURIComponent(file)}&since=${encodeURIComponent(sinceIso)}&per_page=30`);
@@ -160,6 +189,7 @@ export function recommendedApis(guide, classNames, enumItemNames = new Set()) {
   const out = new Set(guide.robloxApis);
   let inFence = false;
   let modern = false;
+  let inSources = false; // links to a deprecated page are references, not recommendations
   let legacyColumns = null; // set while inside a Markdown table
   for (const line of guide.body.split(/\r?\n/)) {
     const fence = line.trim().match(/^```(.*)$/);
@@ -173,13 +203,15 @@ export function recommendedApis(guide, classNames, enumItemNames = new Set()) {
       if (modern) for (const m of line.matchAll(/GetService\(\s*"(\w+)"/g)) out.add(m[1]);
       continue;
     }
+    if (line.startsWith("## ")) inSources = /^## Sources\b/.test(line);
+    if (inSources) continue;
     if (!line.trim().startsWith("|")) legacyColumns = null;
     else if (!legacyColumns) {
       const header = line.trim().split("|").slice(1, -1);
       legacyColumns = new Set(header.flatMap((cell, i) => (/legacy|deprecated|avoid|do not|don't|never/i.test(cell) ? [i] : [])));
     }
-    // "Zero `X` anywhere" and "replacing `X`" name what to remove; isLegacyLineOrCell does not cover them.
-    if (/\b(zero|replacing)\b/i.test(line)) continue;
+    // "Zero `X` anywhere", "replacing `X`" and "the old `X`" name what to remove; isLegacyLineOrCell does not cover them.
+    if (/\b(zero|replacing|old)\b/i.test(line)) continue;
     for (const code of line.matchAll(/`([^`]+)`/g)) {
       if (isLegacyLineOrCell(line, code.index)) continue;
       if (legacyColumns?.has(line.trim().slice(0, code.index).split("|").length - 2)) continue;
@@ -204,7 +236,7 @@ function referencePage(kinds, name) {
     pageCache.set(key, (async () => {
       for (const kind of kinds) {
         const url = `https://raw.githubusercontent.com/${REPO}/main/${REF_ROOT}/${kind}/${name}.yaml`;
-        const res = await fetch(url).catch(() => null);
+        const res = await fetchWithRetry(url).catch(() => null);
         if (res?.status === 404) continue;
         if (!res?.ok) {
           unreadable.add(name);
@@ -285,9 +317,9 @@ async function main() {
   }
 
   const results = new Map();
-  for (const [name, { kinds, since }] of pages) {
+  await mapLimit([...pages], 8, async ([name, { kinds, since }]) => {
     results.set(name, await latestChange(kinds, name, `${since}T00:00:00Z`));
-  }
+  });
 
   const report = [];
   for (const g of guides) {
@@ -311,7 +343,9 @@ async function main() {
     console.log(JSON.stringify(report, null, 2));
     return;
   }
-  for (const r of report) {
+  const drifted = report.filter((r) => r.changed.length || r.unmapped.length);
+  console.log(`\nReference pages checked: ${pages.size}. Guides with changed or missing pages: ${drifted.length} of ${report.length}`);
+  for (const r of drifted) {
     console.log(`\n${r.guide} (last-verified ${r.lastVerified}): ${r.changed.length} changed page(s)`);
     for (const c of r.changed) {
       console.log(`  - ${c.kind}/${c.page}: ${c.commits} commit(s), newest ${c.newest} "${c.subject}"`);

@@ -68,6 +68,20 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: npm run validate:freshness
 
+      - name: Report reference pages changed since each guide was verified (scheduled/manual)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        # Report only: a changed page does not mean the guide is wrong. Results go to the run summary.
+        continue-on-error: true
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          status=0
+          npm run -s validate:drift > drift.txt 2>&1 || status=$?
+          cat drift.txt
+          { echo "## Documentation drift"; echo '````text'; cat drift.txt; echo '````'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
       - name: Check Markdown links for link rot (scheduled/manual)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: lycheeverse/lychee-action@v2

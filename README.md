@@ -80,7 +80,7 @@ node skills/modern-roblox-guidance/scripts/cli.mjs legacy-scan ./src --fail-on-f
 ## Validation & Quality Gates
 
 ```sh
-# 1. Run CLI, search relevance, token budget, and legacy-scan tests
+# 1. Run CLI, search relevance, token budget, legacy-scan, and doc drift tests
 npm test
 
 # 2. Fetch latest official Roblox API-Dump.json & globalTypes.d.luau into .cache/roblox/
@@ -94,6 +94,9 @@ npm run validate:luau
 
 # 5. Enforce freshness SLA (60d beta / 180d live) and maturity coherence
 npm run validate:freshness
+
+# 6. Report (without failing) official reference pages changed since each guide was verified
+npm run validate:drift
 ```
 
 > Requires [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`) for local `luau-lsp` and `selene` validation.
