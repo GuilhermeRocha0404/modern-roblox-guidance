@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`legacy-scan` and README:** Legacy chat is described as deprecated, not removed, and the old Studio MCP server as archived.
 - **`legacy-scan` messages:** `PromptProductPurchaseFinished` is no longer called deprecated, `Stepped` maps only to `PreSimulation`, and the `tick()`, `pairs()`/`ipairs()`, collision group, and `InvokeClient` texts now match the guides.
 - **`legacy-scan` detection:** Finds `BindAction` and `Chat:Chat()` called through `GetService` or another variable name, `LoadAnimation` on other `Humanoid` variables and on `AnimationController`, and code inside interpolated strings. Movers mentioned in a trailing comment are no longer reported, and copies of the project in `.claude/worktrees` are skipped.
-- **`legacy-missing-strict`:** Also reports `--!nocheck` and `--!nonstrict`, and skips `.config.luau`.
+- **`legacy-missing-strict`:** Also reports `--!nocheck` and `--!nonstrict`, skips `.config.luau`, and reads every comment before the first line of code instead of only three lines.
 - **`search`:** Generic words such as "player" no longer bring unrelated guides, and "gamepass" finds the purchase guide.
 - **`SKILL.md` description:** Shortened to fit the 1024-character limit of the Agent Skills specification.
 - **`SKILL.md` and README:** Defined `keepWhen` and `dropWhen`, explained beta features inside `live` guides, stated that `--!strict` is this skill's default and not a Roblox requirement, corrected what `legacy-scan` and `validate:apis` cover, and added the Gemini CLI skill folders.

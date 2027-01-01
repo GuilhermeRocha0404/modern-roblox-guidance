@@ -281,6 +281,13 @@ test("legacy-scan handles indirect calls, interpolated strings, and trailing com
     assert.deepEqual(strictHits("a.luau", "return {}\n"), ["legacy-missing-strict:1"]);
     assert.deepEqual(strictHits("a.luau", "--!nocheck\nreturn {}\n"), ["legacy-missing-strict:1"]);
     assert.deepEqual(strictHits("a.luau", "--!native\n--!nonstrict\nreturn {}\n"), ["legacy-missing-strict:2"]);
+    const header = "-- Inventory\r\n-- Game X\r\n\r\n--[==[\r\n notes ]] \r\n]==]\r\n-- 2027\r\n";
+    assert.deepEqual(strictHits("a.luau", `${header}--!strict\r\nreturn {}\r\n`), []);
+    assert.deepEqual(strictHits("a.luau", `${header}--!nocheck\r\nreturn {}\r\n`), ["legacy-missing-strict:8"]);
+    assert.deepEqual(strictHits("a.luau", "local a = 1\n--!strict\nreturn a\n"), ["legacy-missing-strict:1"]);
+    assert.deepEqual(strictHits("a.luau", "--[[\n--!strict\n]]\nreturn {}\n"), ["legacy-missing-strict:1"]);
+    assert.deepEqual(strictHits("a.luau", ""), ["legacy-missing-strict:1"]);
+    assert.deepEqual(strictHits("a.luau", "-- only a comment"), ["legacy-missing-strict:1"]);
     assert.deepEqual(strictHits(".config.luau", "return {}\n"), []);
     assert.deepEqual(strictHits("my.config.luau", "return {}\n"), ["legacy-missing-strict:1"]);
 
